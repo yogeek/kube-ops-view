@@ -343,6 +343,14 @@ export class Pod extends PIXI.Graphics {
         podBox.drawRect(4, 9 - scaledMemUsed, 1, scaledMemUsed)
         podBox.endFill()
 
+        // Resource limits indicator: tiny dot at bottom-right if both limits are set
+        if (resources.cpu.limit > 0 && resources.memory.limit > 0) {
+            podBox.lineStyle()
+            podBox.beginFill(0x88aaff, 1)
+            podBox.drawRect(9, 9, 2, 2)
+            podBox.endFill()
+        }
+
         return this
     }
 }
