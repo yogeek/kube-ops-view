@@ -66,6 +66,19 @@ export default class Bars extends PIXI.Graphics {
             bars.lineTo(19, memLineY)
         })
 
+        // Add text labels for CPU and Memory bars
+        const labelStyle = {fontFamily: 'ShareTechMono', fontSize: 7, fill: App.current.theme.primaryColor}
+
+        const cpuLabel = new PIXI.Text('C', labelStyle)
+        cpuLabel.x = 3.75
+        cpuLabel.y = heightOfNodeWoPaddingPx + 2
+        bars.addChild(cpuLabel)
+
+        const memLabel = new PIXI.Text('M', labelStyle)
+        memLabel.x = 13.75
+        memLabel.y = heightOfNodeWoPaddingPx + 2
+        bars.addChild(memLabel)
+
         bars.on('mouseover', function () {
             let s = 'CPU: \n'
             const {capacity: cpuCap, reserved: cpuRes, requested: cpuReq, used: cpuUsed} = bars.resources.cpu
