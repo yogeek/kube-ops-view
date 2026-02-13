@@ -51,6 +51,21 @@ export default class Bars extends PIXI.Graphics {
 
         bars.drawRect(14, heightOfNodeWoPaddingPx - bars.resources.memory.capacity / scale, 5, bars.resources.memory.capacity / scale)
 
+        // Draw threshold lines at 50%, 80%, and 100% capacity
+        bars.lineStyle(1, 0xffffff, 0.3)
+
+        // CPU threshold lines
+        const thresholds = [0.5, 0.8, 1.0]
+        thresholds.forEach(threshold => {
+            const cpuLineY = heightOfNodeWoPaddingPx - (bars.resources.cpu.capacity * threshold * cpuHeight)
+            bars.moveTo(5, cpuLineY)
+            bars.lineTo(10, cpuLineY)
+
+            const memLineY = heightOfNodeWoPaddingPx - (bars.resources.memory.capacity * threshold / scale)
+            bars.moveTo(14, memLineY)
+            bars.lineTo(19, memLineY)
+        })
+
         bars.on('mouseover', function () {
             let s = 'CPU: \n'
             const {capacity: cpuCap, reserved: cpuRes, requested: cpuReq, used: cpuUsed} = bars.resources.cpu
