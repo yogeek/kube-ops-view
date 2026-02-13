@@ -4,6 +4,17 @@ import {parseResource} from './utils.js'
 import App from './app'
 const PIXI = require('pixi.js')
 
+const brightenColor = (hexColor, factor = 0.3) => {
+    const r = (hexColor >> 16) & 0xff
+    const g = (hexColor >> 8) & 0xff
+    const b = hexColor & 0xff
+    const br = Math.min(255, Math.round(r + (255 - r) * factor))
+    const bg = Math.min(255, Math.round(g + (255 - g) * factor))
+    const bb = Math.min(255, Math.round(b + (255 - b) * factor))
+    return (br << 16) | (bg << 8) | bb
+}
+
+
 export const isMaster = (labels) => {
     for (var key in labels) {
         // Check for various master/control-plane label variants
@@ -103,6 +114,12 @@ export class Node extends PIXI.Graphics {
         nodeBox.beginFill(App.current.theme.secondaryColor, 1)
         nodeBox.drawRoundedRect(0, 0, this.widthOfNodePx, this.heightOfNodePx, 4)
         nodeBox.endFill()
+
+        // Draw inner shadow/glow border
+        const innerGlowColor = brightenColor(App.current.theme.secondaryColor)
+        nodeBox.lineStyle(1, innerGlowColor, 1)
+        nodeBox.drawRect(1, 1, this.widthOfNodePx - 2, this.heightOfNodePx - 2)
+
         nodeBox.lineStyle(2, 0xaaaaaa, 1)
         topHandle.interactive = true
         topHandle.on('mouseover', function () {
