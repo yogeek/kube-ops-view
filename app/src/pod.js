@@ -264,20 +264,20 @@ export class Pod extends PIXI.Graphics {
         let color
         if (this.pod.phase == 'Succeeded') {
             // completed Job
-            color = 0xaaaaff
+            color = 0x7799dd
         } else if (this.pod.phase == 'Running' && allReady) {
-            color = 0xaaffaa
+            color = 0x66cc88
         } else if (this.pod.phase == 'Running' && allRunning && !allReady) {
             // all containers running, but some not ready (readinessProbe)
             newTick = this.pulsate
-            color = 0xaaffaa
+            color = 0x66cc88
         } else if (this.pod.phase == 'Pending') {
             newTick = this.pulsate
-            color = 0xffffaa
+            color = 0xf0c040
         } else {
             // CrashLoopBackOff, ImagePullBackOff or other unknown state
             newTick = this.crashing
-            color = 0xffaaaa
+            color = 0xe06060
         }
         podBox.lineStyle(2, color, 1)
         podBox.beginFill(color, 0.2)
