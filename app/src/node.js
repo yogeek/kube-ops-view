@@ -121,6 +121,13 @@ export class Node extends PIXI.Graphics {
         nodeBox.drawRect(1, 1, this.widthOfNodePx - 2, this.heightOfNodePx - 2)
 
         nodeBox.lineStyle(2, 0xaaaaaa, 1)
+
+        // Add visual distinction for control-plane nodes
+        if (isMaster(this.node.labels)) {
+            nodeBox.beginFill(0xffaa44, 1)
+            nodeBox.drawRect(0, 0, 3, this.heightOfNodePx)
+            nodeBox.endFill()
+        }
         topHandle.interactive = true
         topHandle.on('mouseover', function () {
             let s = nodeBox.node.name
