@@ -101,7 +101,7 @@ export class Node extends PIXI.Graphics {
         nodeBox.addChild(topHandle)
         nodeBox.lineStyle(2, App.current.theme.primaryColor, 1)
         nodeBox.beginFill(App.current.theme.secondaryColor, 1)
-        nodeBox.drawRect(0, 0, this.widthOfNodePx, this.heightOfNodePx)
+        nodeBox.drawRoundedRect(0, 0, this.widthOfNodePx, this.heightOfNodePx, 4)
         nodeBox.endFill()
         nodeBox.lineStyle(2, 0xaaaaaa, 1)
         topHandle.interactive = true
