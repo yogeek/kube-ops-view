@@ -259,7 +259,7 @@ export class Pod extends PIXI.Graphics {
         podBox.lineStyle(1, App.current.theme.primaryColor, 1)
         const w = 10 / this.pod.containers.length
         for (let i = 0; i < this.pod.containers.length; i++) {
-            podBox.drawRect(i * w, 0, w, 10)
+            podBox.drawRoundedRect(i * w, 0, w, 10, 1)
         }
         let color
         if (this.pod.phase == 'Succeeded') {
@@ -281,7 +281,7 @@ export class Pod extends PIXI.Graphics {
         }
         podBox.lineStyle(2, color, 1)
         podBox.beginFill(color, 0.2)
-        podBox.drawRect(0, 0, 10, 10)
+        podBox.drawRoundedRect(0, 0, 10, 10, 2)
         if (this.pod.deleted) {
             if (!this.cross) {
                 const cross = new PIXI.Graphics()
