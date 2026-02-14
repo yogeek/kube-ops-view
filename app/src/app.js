@@ -101,6 +101,15 @@ export default class App {
         return labels && labels[name] === value
     }
 
+    nodeLabelMatches(node, query) {
+        if (!query.includes('=')) {
+            return this.nodeNameMatches(node, query)
+        }
+        const [key, value] = query.split('=', 2)
+        const labels = node.labels
+        return labels && labels[key] === value
+    }
+
     namespaceMatches(pod, value) {
         return pod.namespace === value
     }
