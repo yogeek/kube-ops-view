@@ -91,6 +91,9 @@ export default class SelectBox extends PIXI.Graphics {
         backArrow.lineTo(-6, 15)
         selectBox.addChild(backArrow)
 
+        selectBox.beginFill(App.current.theme.primaryColor, 0.1)
+        selectBox.drawRect(4, 0, textBoxWidth, 22)
+        selectBox.endFill()
         selectBox.lineStyle(1, App.current.theme.primaryColor, 1)
         selectBox.drawRect(4, 0, textBoxWidth, 22)
 
