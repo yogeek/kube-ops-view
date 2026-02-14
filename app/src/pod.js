@@ -17,12 +17,24 @@ const showNotReady = (pod) => {
     return false
 }
 
+const showNonDaemonSet = (pod) => {
+    // Hide pods that are DaemonSet pods
+    // DaemonSet pods have both 'controller-revision-hash' and 'pod-template-generation' labels
+    const labels = pod.labels || {}
+    const hasControllerRevisionHash = 'controller-revision-hash' in labels
+    const hasPodTemplateGeneration = 'pod-template-generation' in labels
+    return !(hasControllerRevisionHash && hasPodTemplateGeneration)
+}
+
 const ALL_STATUS_FILTERS = [
     {
         text: 'SHOW: All', value: function () { return true }
     },
     {
         text: 'SHOW: NotReady', value: showNotReady
+    },
+    {
+        text: 'HIDE: DaemonSets', value: showNonDaemonSet
     },
 ]
 
