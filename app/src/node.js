@@ -152,6 +152,15 @@ export class Node extends PIXI.Graphics {
         topHandle.interactive = true
         topHandle.on('mouseover', function () {
             let s = nodeBox.node.name
+            const roles = []
+            for (const key of Object.keys(nodeBox.node.labels)) {
+                if (key.startsWith('node-role.kubernetes.io/')) {
+                    roles.push(key.substring('node-role.kubernetes.io/'.length))
+                }
+            }
+            if (roles.length > 0) {
+                s += '\nRoles: ' + roles.join(', ')
+            }
             s += '\nLabels:'
             for (const key of Object.keys(nodeBox.node.labels).sort()) {
                 s += '\n  ' + key + ': ' + nodeBox.node.labels[key]
