@@ -414,6 +414,8 @@ export default class App {
         // Draw rounded search input box
         menuBar.lineStyle(1, this.theme.primaryColor, 1)
         menuBar.drawRoundedRect(20, 3, 200, 26, 3)
+        menuBar.lineStyle(1, this.theme.primaryColor, 1)
+        menuBar.drawRoundedRect(920, 3, 180, 26, 3)
         this.stage.addChild(menuBar)
 
         const searchPrompt = new PIXI.Text('>', {
@@ -433,6 +435,24 @@ export default class App {
         searchText.x = 40
         searchText.y = 9
         this.stage.addChild(searchText)
+
+        const nodeSearchPrompt = new PIXI.Text('N>', {
+            fontFamily: 'ShareTechMono',
+            fontSize: 14,
+            fill: this.theme.primaryColor
+        })
+        nodeSearchPrompt.x = 926
+        nodeSearchPrompt.y = 8
+        PIXI.ticker.shared.add(function (_) {
+            var v = Math.sin((PIXI.ticker.shared.lastTime % 2000) / 2000. * Math.PI)
+            nodeSearchPrompt.alpha = v
+        })
+        this.stage.addChild(nodeSearchPrompt)
+
+        const nodeSearchText = new PIXI.Text('', {fontFamily: 'ShareTechMono', fontSize: 14, fill: this.theme.primaryColor})
+        nodeSearchText.x = 950
+        nodeSearchText.y = 8
+        this.stage.addChild(nodeSearchText)
 
         const app = this
         const selectBox = new SelectBox(ALL_SORTS, this.sorterFn, function (text, value) {
@@ -468,6 +488,7 @@ export default class App {
         menuBar.addChild(nodeFilterBox.draw())
 
         this.searchText = searchText
+        this.nodeSearchText = nodeSearchText
     }
 
     draw() {
