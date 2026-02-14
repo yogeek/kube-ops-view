@@ -5,6 +5,40 @@ import {BRIGHTNESS_FILTER} from './filters.js'
 
 const ALL_PODS = {}
 
+const getQoSClass = (containers) => {
+    if (containers.length === 0) {
+        return 'BestEffort'
+    }
+
+    let hasAnyRequestOrLimit = false
+    for (const container of containers) {
+        if (container.resources) {
+            if (container.resources.requests || container.resources.limits) {
+                hasAnyRequestOrLimit = true
+                break
+            }
+        }
+    }
+
+    if (!hasAnyRequestOrLimit) {
+        return 'BestEffort'
+    }
+
+    // Check if all containers have both cpu and memory limits AND requests
+    for (const container of containers) {
+        if (!container.resources) {
+            return 'Burstable'
+        }
+        const requests = container.resources.requests || {}
+        const limits = container.resources.limits || {}
+        if (!requests.cpu || !requests.memory || !limits.cpu || !limits.memory) {
+            return 'Burstable'
+        }
+    }
+
+    return 'Guaranteed'
+}
+
 const showNotReady = (pod) => {
     if (pod.phase == 'Succeeded') {
         return false
@@ -251,6 +285,7 @@ export class Pod extends PIXI.Graphics {
         let newTick = null
 
         const podBox = this
+        const qosClass = getQoSClass(this.pod.containers)
         podBox.interactive = true
         podBox.on('mouseover', function () {
             podBox.filters = podBox.filters.filter(x => x != BRIGHTNESS_FILTER).concat([BRIGHTNESS_FILTER])
@@ -260,6 +295,7 @@ export class Pod extends PIXI.Graphics {
             s += '\nStart Time: ' + this.pod.startTime
             const ageString = formatAge(this.pod.startTime)
             s += '\nAge       : ' + ageString
+            s += '\nQoS Class : ' + qosClass
             s += '\nLabels    :'
             for (var key of Object.keys(this.pod.labels).sort()) {
                 if (key !== 'pod-template-hash') {
