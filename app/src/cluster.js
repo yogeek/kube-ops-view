@@ -152,9 +152,9 @@ export default class Cluster extends PIXI.Graphics {
             unassignedX += 20
         }
 
-        this.lineStyle(2, App.current.theme.primaryColor, 1)
+        this.lineStyle(2, App.current.theme.primaryColor, 0.6)
         const width = Math.max(masterX, masterWidth, workerX, workerWidth, unassignedX)
-        this.drawRect(0, 0, width, top + masterHeight + workerHeight)
+        this.drawRoundedRect(0, 0, width, top + masterHeight + workerHeight, 6)
 
         const topHandle = this.topHandle = new PIXI.Graphics()
         topHandle.beginFill(App.current.theme.primaryColor, 1)
