@@ -139,3 +139,16 @@ class CRTTheme extends DefaultTheme {
     }
 }
 new CRTTheme().register()
+
+class SolarizedTheme extends DefaultTheme {
+    constructor() {
+        super()
+        this.name = 'solarized'
+        this.primaryColor = 0x268bd2
+        this.secondaryColor = 0x002b36
+    }
+    apply(stage) {
+        stage.filters = []
+    }
+}
+new SolarizedTheme().register()
