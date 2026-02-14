@@ -34,6 +34,15 @@ const showFailed = (pod) => {
     return pod.phase !== 'Running' && pod.phase !== 'Succeeded'
 }
 
+const showWithRestarts = (pod) => {
+    for (let index = 0; index < pod.containers.length; index++) {
+        if (pod.containers[index].restartCount > 0) {
+            return true
+        }
+    }
+    return false
+}
+
 const ALL_STATUS_FILTERS = [
     {
         text: 'SHOW: All', value: function () { return true }
@@ -49,6 +58,9 @@ const ALL_STATUS_FILTERS = [
     },
     {
         text: 'SHOW: Failed', value: showFailed
+    },
+    {
+        text: 'SHOW: Restarts', value: showWithRestarts
     },
 ]
 
