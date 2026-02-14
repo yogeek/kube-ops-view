@@ -103,6 +103,21 @@ class HighContrastTheme extends DefaultTheme {
 }
 new HighContrastTheme().register()
 
+class ModernDarkTheme extends DefaultTheme {
+    constructor() {
+        super()
+        this.name = 'modern'
+        this.primaryColor = 0x4fc3f7
+        this.secondaryColor = 0x1a1a2e
+    }
+    apply(stage) {
+        const filter = new PIXI.filters.ColorMatrixFilter()
+        filter.contrast(1.1)
+        stage.filters = [filter]
+    }
+}
+new ModernDarkTheme().register()
+
 class CRTTheme extends DefaultTheme {
     constructor() {
         super()
