@@ -38,6 +38,18 @@ const showOnlyControlPlane = (node) => {
     return isMaster(node.labels)
 }
 
+const showOnlyReady = (node) => {
+    if (!node.status || !node.status.conditions) {
+        return true
+    }
+    for (let i = 0; i < node.status.conditions.length; i++) {
+        if (node.status.conditions[i].type === 'Ready' && node.status.conditions[i].status === 'True') {
+            return true
+        }
+    }
+    return false
+}
+
 export const ALL_NODES_FILTERS = [
     {
         text: 'SHOW: All', value: function () { return true }
@@ -48,7 +60,11 @@ export const ALL_NODES_FILTERS = [
     {
         text: 'SHOW: Control Plane', value: showOnlyControlPlane
     },
+    {
+        text: 'SHOW: Ready', value: showOnlyReady
+    },
 ]
+
 
 
 export class Node extends PIXI.Graphics {
