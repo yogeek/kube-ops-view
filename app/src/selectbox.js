@@ -81,16 +81,14 @@ export default class SelectBox extends PIXI.Graphics {
         const textBoxWidth = 10 + 8 * Math.max.apply(Math, this.items.map(item => item.text.length))
         const arrowBoxWidth = 18
 
-        // draw a triangle
+        // draw background rectangle
         backArrow.beginFill(App.current.theme.secondaryColor, 1)
         backArrow.drawRect(-18, 0, arrowBoxWidth, 22)
-        backArrow.lineStyle(1, App.current.theme.primaryColor, 1)
-        backArrow.beginFill(App.current.theme.secondaryColor, 1)
-        backArrow.moveTo(-4, 5)
-        backArrow.lineTo(-15, 11)
-        backArrow.lineTo(-4, 17)
-        backArrow.lineTo(-4, 5)
-        backArrow.endFill()
+        backArrow.lineStyle(2, App.current.theme.primaryColor, 1)
+        // draw left chevron
+        backArrow.moveTo(-6, 7)
+        backArrow.lineTo(-12, 11)
+        backArrow.lineTo(-6, 15)
         selectBox.addChild(backArrow)
 
         selectBox.lineStyle(1, App.current.theme.primaryColor, 1)
@@ -98,13 +96,11 @@ export default class SelectBox extends PIXI.Graphics {
 
         forwardArrow.beginFill(App.current.theme.secondaryColor, 1)
         forwardArrow.drawRect(textBoxWidth + 8, 0, arrowBoxWidth, 22)
-        forwardArrow.lineStyle(1, App.current.theme.primaryColor, 1)
-        forwardArrow.beginFill(App.current.theme.secondaryColor, 1)
-        forwardArrow.moveTo(textBoxWidth + 11, 5)
-        forwardArrow.lineTo(textBoxWidth + 22, 11)
-        forwardArrow.lineTo(textBoxWidth + 11, 17)
-        forwardArrow.lineTo(textBoxWidth + 11, 5)
-        forwardArrow.endFill()
+        forwardArrow.lineStyle(2, App.current.theme.primaryColor, 1)
+        // draw right chevron
+        forwardArrow.moveTo(textBoxWidth + 13, 7)
+        forwardArrow.lineTo(textBoxWidth + 19, 11)
+        forwardArrow.lineTo(textBoxWidth + 13, 15)
         selectBox.addChild(forwardArrow)
 
         backArrow.on('mouseover', selectBox.onBackOver.bind(this))
