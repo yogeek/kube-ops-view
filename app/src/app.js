@@ -24,6 +24,7 @@ export default class App {
         this.config.route_prefix = config['route_prefix']
 
         this.filterString = (params.get('q') && decodeURIComponent(params.get('q'))) || ''
+        this.nodeFilterString = (params.get('nodefilter') && decodeURIComponent(params.get('nodefilter'))) || ''
         this.selectedClusters = new Set((params.get('clusters') || '').split(',').filter(x => x))
         this.seenPods = new Set()
 
