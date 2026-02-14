@@ -30,6 +30,10 @@ const showNonKubeSystem = (pod) => {
     return pod.namespace !== 'kube-system'
 }
 
+const showFailed = (pod) => {
+    return pod.phase !== 'Running' && pod.phase !== 'Succeeded'
+}
+
 const ALL_STATUS_FILTERS = [
     {
         text: 'SHOW: All', value: function () { return true }
@@ -42,6 +46,9 @@ const ALL_STATUS_FILTERS = [
     },
     {
         text: 'HIDE: kube-system', value: showNonKubeSystem
+    },
+    {
+        text: 'SHOW: Failed', value: showFailed
     },
 ]
 
