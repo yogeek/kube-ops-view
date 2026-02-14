@@ -34,16 +34,21 @@ const showOnlyWorkers = (node) => {
     return true
 }
 
-const ALL_NODES_FILTERS = [
+const showOnlyControlPlane = (node) => {
+    return isMaster(node.labels)
+}
+
+export const ALL_NODES_FILTERS = [
     {
         text: 'SHOW: All', value: function () { return true }
     },
     {
         text: 'SHOW: Workers', value: showOnlyWorkers
     },
+    {
+        text: 'SHOW: Control Plane', value: showOnlyControlPlane
+    },
 ]
-
-export {ALL_NODES_FILTERS}
 
 
 export class Node extends PIXI.Graphics {
