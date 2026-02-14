@@ -637,16 +637,12 @@ export default class App {
     tick(time) {
         const deltaX = this.viewContainerTargetPosition.x - this.viewContainer.x
         const deltaY = this.viewContainerTargetPosition.y - this.viewContainer.y
-        if (Math.abs(deltaX) < 20 && Math.abs(deltaY) < 20) {
+        if (Math.abs(deltaX) < 2 && Math.abs(deltaY) < 2) {
             this.viewContainer.position.x = this.viewContainerTargetPosition.x
             this.viewContainer.position.y = this.viewContainerTargetPosition.y
         } else {
-            if (Math.abs(deltaX) > time) {
-                this.viewContainer.x += time * Math.sign(deltaX) * Math.max(10, Math.abs(deltaX) / 10)
-            }
-            if (Math.abs(deltaY) > time) {
-                this.viewContainer.y += time * Math.sign(deltaY) * Math.max(10, Math.abs(deltaY) / 10)
-            }
+            this.viewContainer.x += deltaX * 0.12
+            this.viewContainer.y += deltaY * 0.12
         }
         this.renderer.render(this.stage)
     }
