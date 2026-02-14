@@ -26,6 +26,10 @@ const showNonDaemonSet = (pod) => {
     return !(hasControllerRevisionHash && hasPodTemplateGeneration)
 }
 
+const showNonKubeSystem = (pod) => {
+    return pod.namespace !== 'kube-system'
+}
+
 const ALL_STATUS_FILTERS = [
     {
         text: 'SHOW: All', value: function () { return true }
@@ -35,6 +39,9 @@ const ALL_STATUS_FILTERS = [
     },
     {
         text: 'HIDE: DaemonSets', value: showNonDaemonSet
+    },
+    {
+        text: 'HIDE: kube-system', value: showNonKubeSystem
     },
 ]
 
