@@ -671,6 +671,11 @@ export default class App {
         this.update()
     }
 
+    applyNodeFilter() {
+        this.changeLocationHash('nodefilter', this.nodeFilterString)
+        this.update()
+    }
+
     changeStatusFilter(text, newStatusFilterFunction) {
         this.statusFilterFn = newStatusFilterFunction
         localStorage.setItem('statusFilterFn', text)
