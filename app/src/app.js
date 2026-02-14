@@ -88,6 +88,14 @@ export default class App {
         return name && name.includes(searchString)
     }
 
+    nodeNameMatches(node, searchString) {
+        if (!searchString) {
+            return true
+        }
+        const name = node.name
+        return name && name.toLowerCase().includes(searchString.toLowerCase())
+    }
+
     labelMatches(pod, name, value) {
         const labels = pod.labels
         return labels && labels[name] === value
