@@ -170,10 +170,27 @@ export default class Cluster extends PIXI.Graphics {
         text.x = 2
         text.y = 2
         topHandle.addChild(text)
+
+        // Add status indicator circle
+        const statusCircle = new PIXI.Graphics()
+        const nowSeconds = Date.now() / 1000
+        const secondsSinceLastQuery = this.status ? nowSeconds - this.status.last_query_time : Infinity
+        let statusColor = 0xe06060 // red (very stale)
+        if (secondsSinceLastQuery < 10) {
+            statusColor = 0x66cc88 // green (fresh)
+        } else if (secondsSinceLastQuery < 30) {
+            statusColor = 0xf0c040 // amber (stale)
+        }
+        statusCircle.beginFill(statusColor, 1)
+        statusCircle.drawCircle(0, 0, 4)
+        statusCircle.endFill()
+        statusCircle.x = width - 12
+        statusCircle.y = 7
+        topHandle.addChild(statusCircle)
+
         this.addChild(topHandle)
 
         let newTick = null
-        const nowSeconds = Date.now() / 1000
         if (this.status && this.status.last_query_time < nowSeconds - 20) {
             newTick = this.pulsate
         }
