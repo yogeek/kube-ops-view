@@ -43,3 +43,20 @@ def test_mock_cluster_pods_have_required_fields():
                 f"Unassigned pod {pod.get('name', 'unknown')} "
                 f"missing fields: {required_fields - pod.keys()}"
             )
+
+
+def test_mock_cluster_node_status_has_capacity():
+    discoverer = MockDiscoverer()
+    for cluster in discoverer.get_clusters():
+        data = query_mock_cluster(cluster)
+        for node_name, node in data["nodes"].items():
+            # Verify status dict contains capacity and allocatable
+            assert "status" in node, f"Node {node_name} missing 'status' key"
+            assert "capacity" in node["status"], f"Node {node_name} status missing 'capacity' key"
+            assert "allocatable" in node["status"], f"Node {node_name} status missing 'allocatable' key"
+
+            # Verify capacity contains cpu, memory, and pods
+            capacity = node["status"]["capacity"]
+            assert "cpu" in capacity, f"Node {node_name} capacity missing 'cpu' key"
+            assert "memory" in capacity, f"Node {node_name} capacity missing 'memory' key"
+            assert "pods" in capacity, f"Node {node_name} capacity missing 'pods' key"
