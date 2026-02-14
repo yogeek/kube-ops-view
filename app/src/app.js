@@ -385,12 +385,17 @@ export default class App {
     drawMenuBar() {
         const menuBar = new PIXI.Graphics()
         menuBar.beginFill(this.theme.secondaryColor, 1)
-        menuBar.drawRect(0, 0, this.renderer.width, 28)
-        menuBar.lineStyle(2, this.theme.secondaryColor, 1)
-        menuBar.moveTo(0, 28)
-        menuBar.lineTo(this.renderer.width, 28)
+        menuBar.drawRect(0, 0, this.renderer.width, 32)
+
+        // Add 1px bottom border with brighter color (slightly lighter than secondaryColor)
+        const brighterColor = (this.theme.secondaryColor + 0x111111) & 0xffffff
+        menuBar.lineStyle(1, brighterColor, 1)
+        menuBar.moveTo(0, 32)
+        menuBar.lineTo(this.renderer.width, 32)
+
+        // Draw rounded search input box
         menuBar.lineStyle(1, this.theme.primaryColor, 1)
-        menuBar.drawRect(20, 3, 200, 22)
+        menuBar.drawRoundedRect(20, 3, 200, 26, 3)
         this.stage.addChild(menuBar)
 
         const searchPrompt = new PIXI.Text('>', {
@@ -399,7 +404,7 @@ export default class App {
             fill: this.theme.primaryColor
         })
         searchPrompt.x = 26
-        searchPrompt.y = 8
+        searchPrompt.y = 9
         PIXI.ticker.shared.add(function (_) {
             var v = Math.sin((PIXI.ticker.shared.lastTime % 2000) / 2000. * Math.PI)
             searchPrompt.alpha = v
@@ -408,7 +413,7 @@ export default class App {
 
         const searchText = new PIXI.Text('', {fontFamily: 'ShareTechMono', fontSize: 14, fill: this.theme.primaryColor})
         searchText.x = 40
-        searchText.y = 8
+        searchText.y = 9
         this.stage.addChild(searchText)
 
         const app = this
