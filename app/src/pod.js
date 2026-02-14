@@ -97,6 +97,14 @@ const sortByStatus = (a, b) => {
     return (a.phase).localeCompare(b.phase)
 }
 
+const formatAge = (startTime) => {
+    const seconds = Math.floor((Date.now() - new Date(startTime).getTime()) / 1000)
+    const days = Math.floor(seconds / 86400)
+    const hours = Math.floor((seconds % 86400) / 3600)
+    const minutes = Math.floor((seconds % 3600) / 60)
+    return days + 'd ' + hours + 'h ' + minutes + 'm'
+}
+
 
 const ALL_SORTS = [
     {
@@ -250,6 +258,8 @@ export class Pod extends PIXI.Graphics {
             s += '\nNamespace : ' + this.pod.namespace
             s += '\nStatus    : ' + this.pod.phase + ' (' + ready + '/' + this.pod.containers.length + ' ready)'
             s += '\nStart Time: ' + this.pod.startTime
+            const ageString = formatAge(this.pod.startTime)
+            s += '\nAge       : ' + ageString
             s += '\nLabels    :'
             for (var key of Object.keys(this.pod.labels).sort()) {
                 if (key !== 'pod-template-hash') {
