@@ -79,6 +79,16 @@ export default class Bars extends PIXI.Graphics {
         memLabel.y = heightOfNodeWoPaddingPx + 2
         bars.addChild(memLabel)
 
+        // Pod count text with warning color if exceeds 80% capacity
+        const podCapacity = bars.resources.pods.capacity
+        const podsUsed = bars.resources.pods.used
+        const podUsageRatio = podsUsed / podCapacity
+        const podTextColor = podUsageRatio > 0.8 ? 0xcc4400 : 0x000000
+        const podsText = new PIXI.Text(podsUsed + '/' + podCapacity, {fontFamily: 'ShareTechMono', fontSize: 8, fill: podTextColor})
+        podsText.x = 25
+        podsText.y = heightOfNodeWoPaddingPx - 35
+        bars.addChild(podsText)
+
         bars.on('mouseover', function () {
             let s = 'CPU: \n'
             const {capacity: cpuCap, reserved: cpuRes, requested: cpuReq, used: cpuUsed} = bars.resources.cpu
