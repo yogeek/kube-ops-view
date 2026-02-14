@@ -25,6 +25,7 @@ export default class App {
 
         this.filterString = (params.get('q') && decodeURIComponent(params.get('q'))) || ''
         this.nodeFilterString = (params.get('nodefilter') && decodeURIComponent(params.get('nodefilter'))) || ''
+        this.activeSearchField = 'pod'
         this.selectedClusters = new Set((params.get('clusters') || '').split(',').filter(x => x))
         this.seenPods = new Set()
 
@@ -171,6 +172,27 @@ export default class App {
         })
     }
 
+    applyNodeFilter() {
+        const searchString = this.nodeFilterString
+        const elementDisplayFilter = DESATURATION_FILTER
+        const filterableNodes = []
+        for (const cluster of this.viewContainer.children) {
+            for (const node of cluster.children) {
+                if (node.node) { // node is an actual node (not unassigned pod)
+                    filterableNodes.push(node)
+                }
+            }
+        }
+
+        filterableNodes.forEach(value => {
+            if (!value.node.name.includes(searchString)) {
+                value.filters = [elementDisplayFilter]
+            } else {
+                value.filters = []
+            }
+        })
+    }
+
     initialize() {
         App.current = this
 
@@ -231,14 +253,28 @@ export default class App {
                 this.helpPanel.visible = !this.helpPanel.visible
                 event.preventDefault()
             }
+            else if (event.key == 'Tab') {
+                this.activeSearchField = this.activeSearchField === 'pod' ? 'node' : 'pod'
+                event.preventDefault()
+            }
             else if (event.key && event.key.length == 1 && !event.ctrlKey && !event.metaKey) {
-                this.filterString += event.key
-                this.filter()
+                if (this.activeSearchField === 'pod') {
+                    this.filterString += event.key
+                    this.filter()
+                } else {
+                    this.nodeFilterString += event.key
+                    this.applyNodeFilter()
+                }
                 event.preventDefault()
             }
             else if (event.key == 'Backspace') {
-                this.filterString = this.filterString.slice(0, Math.max(0, this.filterString.length - 1))
-                this.filter()
+                if (this.activeSearchField === 'pod') {
+                    this.filterString = this.filterString.slice(0, Math.max(0, this.filterString.length - 1))
+                    this.filter()
+                } else {
+                    this.nodeFilterString = this.nodeFilterString.slice(0, Math.max(0, this.nodeFilterString.length - 1))
+                    this.applyNodeFilter()
+                }
                 event.preventDefault()
             }
         }
