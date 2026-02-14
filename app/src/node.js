@@ -176,6 +176,15 @@ export class Node extends PIXI.Graphics {
         nodeBox.addChild(bars.draw())
 
         nodeBox.addPods(App.current.sorterFn)
+
+        // Add pod count text showing X/Y (displayed/capacity)
+        const displayedPods = Object.values(this.node.pods).filter(pod => pod.namespace !== 'kube-system').length
+        const totalCapacity = this.node.status.capacity.pods
+        const podCountText = new PIXI.Text(`${displayedPods}/${totalCapacity}`, {fontFamily: 'ShareTechMono', fontSize: 8, fill: 0x000000})
+        podCountText.x = this.widthOfNodePx - 30
+        podCountText.y = 3
+        topHandle.addChild(podCountText)
+
         return nodeBox
     }
 
