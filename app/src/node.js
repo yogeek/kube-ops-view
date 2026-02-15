@@ -4,16 +4,36 @@ import {parseResource} from './utils.js'
 import App from './app'
 const PIXI = require('pixi.js')
 
-
 export const isMaster = (labels) => {
     for (var key in labels) {
-        if (key == 'node-role.kubernetes.io/master' ||
+        // Check for various master/control-plane label variants
+        if (key == 'node-role.kubernetes.io/control-plane' ||
+            key == 'node-role.kubernetes.io/master' ||
             key == 'kubernetes.io/role' && labels[key] == 'master' ||
-            key == 'master' && labels[key] == 'true' ) {
+            key == 'master') {
             return true
         }
     }
 }
+
+const showOnlyWorkers = (node) => {
+    if (isMaster(node.labels)) {
+        return false
+    }
+    return true
+}
+
+const ALL_NODES_FILTERS = [
+    {
+        text: 'SHOW: All', value: function () { return true }
+    },
+    {
+        text: 'SHOW: Workers', value: showOnlyWorkers
+    },
+]
+
+export {ALL_NODES_FILTERS}
+
 
 export class Node extends PIXI.Graphics {
     constructor(node, cluster, tooltip, podsPerRow, widthOfNodePx, heightOfNodePx) {
@@ -101,7 +121,7 @@ export class Node extends PIXI.Graphics {
         if (App.current.config.nodeLinkUrlTemplate !== null) {
             topHandle.buttonMode = true
             topHandle.on('click', function() {
-                location.href = App.current.config.nodeLinkUrlTemplate.replace('{cluster}', nodeBox.cluster.cluster.id).replace('{name}', nodeBox.node.name)
+                window.open(App.current.config.nodeLinkUrlTemplate.replace('{cluster}', nodeBox.cluster.cluster.id).replace('{name}', nodeBox.node.name), '_blank')
             })
         }
         const resources = this.getResourceUsage()

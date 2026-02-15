@@ -132,6 +132,17 @@ def query_mock_cluster(cluster):
             "status": {
                 "capacity": {"cpu": "8", "memory": "64Gi", "pods": "110"},
                 "allocatable": {"cpu": "7800m", "memory": "62Gi"},
+                # Include node conditions for filtering
+                "conditions": [
+                    {
+                        "type": "Ready",
+                        "status": "True" if i != 7 else "False",
+                        "lastHeartbeatTime": "2026-02-14T12:00:00Z",
+                        "lastTransitionTime": "2026-02-14T12:00:00Z",
+                        "reason": "KubeletReady" if i != 7 else "KubeletNotReady",
+                        "message": "kubelet is posting ready status" if i != 7 else "kubelet is not ready",
+                    }
+                ],
             },
             "pods": pods,
             # get data from containers (usage)

@@ -253,7 +253,7 @@ export class Pod extends PIXI.Graphics {
         if (App.current.config.podLinkUrlTemplate !== null) {
             podBox.buttonMode = true
             podBox.on('click', function() {
-                location.href = App.current.config.podLinkUrlTemplate.replace('{cluster}', this.cluster.cluster.id).replace('{namespace}', this.pod.namespace).replace('{name}', this.pod.name)
+                window.open(App.current.config.podLinkUrlTemplate.replace('{cluster}', this.cluster.cluster.id).replace('{namespace}', this.pod.namespace).replace('{name}', this.pod.name), '_blank')
             })
         }
         podBox.lineStyle(1, App.current.theme.primaryColor, 1)
