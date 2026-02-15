@@ -4,6 +4,7 @@ export default class Config {
 
     constructor() {
         this.dashboardMode = false
+        this.filterMode = 'hide'
         this.reloadIntervalSeconds = 0
         this.initialScale = 1.0
         this.renderer = 'auto'
@@ -22,6 +23,7 @@ export default class Config {
     static fromParams(params) {
         const config = new Config()
         config.dashboardMode = TRUTHY_VALUES.has(params.get('dashboard'))
+        config.filterMode = params.get('podfilter') || 'hide'
         config.reloadIntervalSeconds = parseInt(params.get('reload')) || 0
         config.initialScale = parseFloat(params.get('scale')) || 1.0
         config.renderer = params.get('renderer') || 'auto'

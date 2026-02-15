@@ -1,9 +1,10 @@
 import Tooltip from './tooltip.js'
 import Cluster from './cluster.js'
 import {Pod, ALL_PODS, ALL_SORTS, ALL_STATUS_FILTERS} from './pod.js'
+import {ALL_NODES_FILTERS} from './node.js'
 import SelectBox from './selectbox'
 import {Theme, ALL_THEMES} from './themes.js'
-import {DESATURATION_FILTER} from './filters.js'
+import {DESATURATION_FILTER,ALPHA_FILTER} from './filters.js'
 import {JSON_delta} from './vendor/json_delta.js'
 import Config from './config.js'
 
@@ -30,9 +31,13 @@ export default class App {
         const indexSorterFn = ALL_SORTS.findIndex(obj => obj.text === (localStorage.getItem('sorterFn') || ALL_SORTS[0].text))
         this.sorterFn = ALL_SORTS[indexSorterFn].value
 
-        // filterFn
+        // statusFilterFn
         const indexStatusFilterFn = ALL_STATUS_FILTERS.findIndex(obj => obj.text === (localStorage.getItem('statusFilterFn') || ALL_STATUS_FILTERS[0].text))
         this.statusFilterFn = ALL_STATUS_FILTERS[indexStatusFilterFn].value
+
+        // nodeFilterFn
+        const indexNodeFilterFn = ALL_NODES_FILTERS.findIndex(obj => obj.text === (localStorage.getItem('nodeFilterFn') || ALL_NODES_FILTERS[0].text))
+        this.nodeFilterFn = ALL_NODES_FILTERS[indexNodeFilterFn].value
 
         this.theme = Theme.get(localStorage.getItem('theme'))
         this.eventSource = null
@@ -115,7 +120,8 @@ export default class App {
             this.searchText.text = searchString
         }
         this.changeLocationHash('q', searchString)
-        const elementDisplayFilter = DESATURATION_FILTER
+        // unfiltered pods will be displayed differently depending on the filterMode param : hidden (alpha) or greyed (desaturated)
+        const elementDisplayFilter = this.config.filterMode === 'hide' ? ALPHA_FILTER : DESATURATION_FILTER
         const filterableElements = []
         const matchesQuery = this.createMatchesFunctionForQuery(searchString)
         for (const cluster of this.viewContainer.children) {
@@ -202,6 +208,10 @@ export default class App {
             else if (event.key == 'Home') {
                 this.viewContainerTargetPosition.x = 20
                 this.viewContainerTargetPosition.y = this.config.dashboardMode ? 20 : 40
+            }
+            else if (event.key === '?') {
+                this.helpPanel.visible = !this.helpPanel.visible
+                event.preventDefault()
             }
             else if (event.key && event.key.length == 1 && !event.ctrlKey && !event.metaKey) {
                 this.filterString += event.key
@@ -322,6 +332,56 @@ export default class App {
         })
     }
 
+    drawHelpPanel() {
+        const panelWidth = 400
+        const panelHeight = 350
+        const centerX = (this.renderer.width - panelWidth) / 2
+        const centerY = (this.renderer.height - panelHeight) / 2
+
+        const panel = new PIXI.Graphics()
+        panel.beginFill(0x111122, 0.95)
+        panel.drawRoundedRect(0, 0, panelWidth, panelHeight, 8)
+        panel.x = centerX
+        panel.y = centerY
+        panel.visible = false
+
+        const shortcuts = [
+            'Arrow keys: Pan view',
+            'Page Up/Down: Fast pan',
+            'Home: Reset position',
+            'Scroll wheel: Zoom',
+            'Type text: Filter pods',
+            'Tab: Switch to node filter',
+            'Backspace: Delete filter char',
+            '?: Toggle this help'
+        ]
+
+        let y = 20
+        const title = new PIXI.Text('Keyboard Shortcuts', {
+            fontFamily: 'ShareTechMono',
+            fontSize: 16,
+            fill: 0xffffff
+        })
+        title.x = 20
+        title.y = y
+        panel.addChild(title)
+        y += 30
+
+        for (const shortcut of shortcuts) {
+            const text = new PIXI.Text(shortcut, {
+                fontFamily: 'ShareTechMono',
+                fontSize: 12,
+                fill: 0xcccccc
+            })
+            text.x = 20
+            text.y = y
+            panel.addChild(text)
+            y += 28
+        }
+
+        return panel
+    }
+
     drawMenuBar() {
         const menuBar = new PIXI.Graphics()
         menuBar.beginFill(this.theme.secondaryColor, 1)
@@ -377,6 +437,13 @@ export default class App {
         statusFilterBox.y = 3
         menuBar.addChild(statusFilterBox.draw())
 
+        const nodeFilterBox = new SelectBox(ALL_NODES_FILTERS, this.nodeFilterFn, function (text, value) {
+            app.changeNodeFilter(text, value)
+        })
+        nodeFilterBox.x = 750
+        nodeFilterBox.y = 3
+        menuBar.addChild(nodeFilterBox.draw())
+
         this.searchText = searchText
     }
 
@@ -400,8 +467,12 @@ export default class App {
         tooltip.draw()
         this.stage.addChild(tooltip)
 
+        const helpPanel = this.helpPanel || this.drawHelpPanel()
+        this.stage.addChild(helpPanel)
+
         this.viewContainer = viewContainer
         this.tooltip = tooltip
+        this.helpPanel = helpPanel
     }
 
     animatePodCreation(originalPod, globalPosition) {
@@ -584,6 +655,12 @@ export default class App {
     changeStatusFilter(text, newStatusFilterFunction) {
         this.statusFilterFn = newStatusFilterFunction
         localStorage.setItem('statusFilterFn', text)
+        this.update()
+    }
+
+    changeNodeFilter(text, newNodeFilterFunction) {
+        this.nodeFilterFn = newNodeFilterFunction
+        localStorage.setItem('nodeFilterFn', text)
         this.update()
     }
 

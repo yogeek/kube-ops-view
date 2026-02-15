@@ -89,6 +89,12 @@ export default class Cluster extends PIXI.Graphics {
 
         for (const nodeName of Object.keys(this.cluster.nodes).sort()) {
             const node = this.cluster.nodes[nodeName]
+            
+            // Apply node filter - skip nodes that don't match the filter
+            if (App.current.nodeFilterFn && !App.current.nodeFilterFn(node)) {
+                continue
+            }
+            
             let nodeBox = null
 
             if (isMaster(node.labels)) {

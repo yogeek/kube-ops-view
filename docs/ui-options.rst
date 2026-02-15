@@ -18,3 +18,5 @@ Example URL: ``https://kube-ops-view.example.org/#dashboard=true;reload=600``
     Forces the fallback canvas renderer (instead of WebGL) when set to "canvas".
 ``scale``
     Set the initial view scale (``1.0`` is 100%).
+``podfilter``
+    Set the pod filter mode. Unfiltered pods will be hidden in 'hide' mode (default), greyed otherwise.

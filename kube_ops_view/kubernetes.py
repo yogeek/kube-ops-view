@@ -35,6 +35,8 @@ def map_node_status(status: dict):
         "addresses": status.get("addresses"),
         "capacity": status.get("capacity"),
         "allocatable": status.get("allocatable"),
+        # Include node conditions for the node Ready filter
+        "conditions": status.get("conditions"),
     }
 
 
