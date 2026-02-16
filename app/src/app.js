@@ -173,6 +173,7 @@ export default class App {
     }
 
     applyNodeFilter() {
+        this.changeLocationHash('nodefilter', this.nodeFilterString)
         const searchString = this.nodeFilterString
         const elementDisplayFilter = DESATURATION_FILTER
         const filterableNodes = []
@@ -725,11 +726,6 @@ export default class App {
     changeSorting(text, newSortFunction) {
         this.sorterFn = newSortFunction
         localStorage.setItem('sorterFn', text)
-        this.update()
-    }
-
-    applyNodeFilter() {
-        this.changeLocationHash('nodefilter', this.nodeFilterString)
         this.update()
     }
 

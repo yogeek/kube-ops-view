@@ -2,64 +2,242 @@
 User's Guide
 ============
 
-Pod Status
-==========
+Kubernetes Operational View renders your cluster(s) as a real-time canvas.
+Each cluster is shown as a bordered rectangle containing its nodes, with pods
+laid out inside each node box.
 
-Each pod indicates its status by color and animation:
 
-* Running and all containers ready: constant green
-* Running and not all containers ready: flashing green
-* Pending or ContainerCreating: flashing yellow
-* ImagePullBackoff or CrashLoopBackoff: flashing red
-* Succeeded (for jobs): blue
+Screen Layout
+=============
+
+The interface has two main areas:
+
+**Menu bar** (top) -- contains the pod search field, four dropdown selectors
+(sort, theme, status filter, node filter), and their left/right arrow
+buttons. Hidden in dashboard mode.
+
+**Canvas** (rest of the screen) -- displays clusters, nodes, and pods.
+Clusters are stacked vertically; inside each cluster, control-plane nodes
+appear at the top and worker nodes below them. Unassigned pods are shown to
+the right of the node rows.
+
+
+Keyboard Shortcuts
+==================
+
+Press ``?`` at any time to toggle the on-screen help panel.
+
+=============================  ===================================================
+Key                            Action
+=============================  ===================================================
+``Arrow Left / Right``         Pan the view horizontally (20 px)
+``Arrow Up / Down``            Pan the view vertically (20 px)
+``Page Up``                    Pan up by one screen height
+``Page Down``                  Pan down by one screen height
+``Home``                       Reset the view to the initial position
+Any printable character        Append to the pod search filter
+``Backspace``                  Delete last character from the search filter
+``?``                          Toggle the keyboard shortcuts help panel
+=============================  ===================================================
+
+Modifier-key combinations (Ctrl, Meta) are passed through to the browser and
+do not trigger filtering.
+
+
+Mouse and Touch
+===============
+
+* **Click and drag** (left or middle button) to pan the canvas.
+* **Scroll wheel** to zoom in and out. Zoom is centered on the cursor position
+  and ranges from 1/32x to 32x.
+* **Touch drag** (single finger) to pan on touch devices.
+
+
+Menu Bar
+========
+
+The menu bar is drawn along the top of the screen and contains the controls
+described below from left to right.
+
+
+Pod Search
+----------
+
+The blinking ``>`` prompt and text field on the far left.
+Type characters to filter pods in real time. The search string is saved in
+the URL hash as the ``q`` parameter, so you can share filtered views via URL.
+
+Search supports three modes:
+
+* **Name**: type a substring (e.g. ``nginx``) to match pod names.
+* **Label**: include ``=`` to match a label (e.g. ``app=web``).
+* **Namespace**: start with ``namespace=`` (e.g. ``namespace=default``).
+
+Non-matching pods are either hidden or desaturated depending on the
+``podfilter`` URL option (see :doc:`ui-options`).
+
+
+Pod Sort Selector
+-----------------
+
+Cycles through sorting options with ``<`` / ``>`` arrow buttons:
+
+* **SORT: NAME** -- alphabetical by pod name (default)
+* **SORT: AGE** -- oldest pods first
+* **SORT: MEMORY** -- highest memory usage first
+* **SORT: CPU** -- highest CPU usage first
+* **SORT: STATUS** -- alphabetical by pod phase
+
+The selection is persisted in the browser's Local Storage.
+
+
+Theme Selector
+--------------
+
+Cycles through available color themes:
+
+* **BLACKANDWHITE** -- monochrome filter
+* **CRT** -- retro CRT monitor effect with animated scanlines
+* **DEFAULT** -- blue/purple (light blue UI on dark background)
+* **GREEN** -- green tint
+* **GREY** -- neutral grey
+* **HIGHCONTRAST** -- boosted saturation, black background
+* **MODERN** -- subtle contrast dark theme
+* **POLAROID** -- polaroid color filter
+* **SEPIA** -- warm sepia tone
+* **SOLARIZED** -- solarized color palette
+
+The selection is persisted in the browser's Local Storage.
+
+
+Pod Status Filter
+-----------------
+
+Cycles through pod visibility filters:
+
+* **SHOW: All** -- display every pod (default)
+* **SHOW: NotReady** -- only pods with at least one not-ready container
+* **HIDE: DaemonSets** -- hide DaemonSet-managed pods
+* **HIDE: kube-system** -- hide pods in the kube-system namespace
+* **SHOW: Failed** -- only pods not Running or Succeeded
+* **SHOW: Restarts** -- only pods with container restarts
+
+The selection is persisted in the browser's Local Storage.
+
+
+Node Filter
+-----------
+
+Cycles through node visibility filters:
+
+* **SHOW: All** -- display every node (default)
+* **SHOW: Workers** -- hide control-plane / master nodes
+* **SHOW: Control Plane** -- only control-plane / master nodes
+* **SHOW: Ready** -- only nodes with Ready condition True
+
+The selection is persisted in the browser's Local Storage.
+
+
+Pod Status Colors
+=================
+
+Each pod is a small square whose color and animation indicate its status:
+
+===================================  ==========  ===============
+Condition                            Color       Animation
+===================================  ==========  ===============
+Running, all containers ready        Green       Steady
+Running, not all containers ready    Green       Pulsating
+Pending / ContainerCreating          Yellow      Pulsating
+CrashLoopBackOff / Failed            Red         Flashing tint
+Succeeded (completed Job)            Blue        Steady
+Terminating (marked for deletion)    --          Red cross overlay
+===================================  ==========  ===============
+
+
+Pod Visual Indicators
+=====================
+
+* **Container segments**: each pod square is divided into vertical slices,
+  one per container.
+* **Restart marks**: small red tick marks on the right edge of a pod (up to 4
+  visible) indicate container restarts.
+* **Resource mini-bars**: tiny vertical bars inside each pod show CPU
+  (columns 1-2) and memory (columns 3-4) for requested vs. used. Bar color
+  shifts from green to red as usage approaches the limit.
+
+
+Node Visual Indicators
+======================
+
+* **Top handle**: a colored bar showing the node name (truncated with ``...``
+  if too long). Hovering over it shows the node tooltip.
+* **Resource bars**: two vertical bars on the left side of each node --
+  CPU (left) and Memory (right). Each bar stacks reserved (border outline),
+  requested (solid fill), and used (solid fill) against the total capacity.
+  Horizontal tick marks indicate each CPU core for the CPU bar.
+* **kube-system pods**: drawn from the bottom of the node box, separated from
+  other pods which are drawn from the top.
 
 
 Tooltips
 ========
 
-Various UI elements provide additional tooltip information when hovering over them with the mouse:
+Hovering over different UI elements reveals detailed information:
 
-* Hovering over the title bar of a node box reveals the node's labels.
-* Hovering over the vertical resource bars will show the node's capacity, sum of all resource requests and current resource usage.
-* Hovering over a pod will show the pod's labels, container status and resources.
+**Pod tooltip** (hover over a pod):
 
+* Pod name, namespace, status with ready count
+* Start time
+* Labels (excluding ``pod-template-hash``)
+* Container details: name, state, reason, restart count
+* CPU: requested, limit, used (in millicores)
+* Memory: requested, limit, used (in MiB)
 
-Filtering Pods
-======================
+**Node tooltip** (hover over the node's top handle):
 
-Kubernetes Operational View allows you to quickly find your running application pods.
+* Node name
+* All node labels (sorted alphabetically)
 
-Typing characters will run the filter, i.e. non-matching pods will be greyed out.
+**Resource bar tooltip** (hover over the CPU/Memory bars):
 
-You can filter by:
-
-* name
-* labels - when query includes ``=``, e.g. ``env=prod``
-* namespace - when query starts with ``namespace``, e.g. ``namespace=default``
-
-The pod filter is persisted in the location bar (``#q=..`` query parameter) which allows to conveniently send the filtered view to other users (e.g. for troubleshooting).
-
-
-Sorting Pods
-============
-
-Pods can be sorted by different properties:
-
-* pod name (this is the default)
-* age (start time)
-* memory usage (metric collected from Heapster)
-* CPU usage (metric collected from Heapster)
-
-Sorting by memory or CPU allows finding the most resource hungry pod (per node).
+* CPU: capacity, reserved, requested, used
+* Memory: capacity, reserved, requested, used (in GiB)
+* Pods: capacity and current count
 
 
-Filtering Clusters
-==================
+Cluster Features
+================
 
-Clicking on a cluster handle (the top bar of the cluster box) will toggle between showing the single cluster alone and all clusters.
+**Cluster header**: a clickable colored bar at the top of each cluster box
+showing the API server URL and cluster ID.
+
+**Toggle clusters**: clicking a cluster header toggles visibility to show only
+that cluster or all clusters. The selection is stored in the URL hash
+``clusters`` parameter.
+
+**Staleness indicator**: if a cluster's data becomes older than 20 seconds,
+the entire cluster box starts pulsating to indicate stale data. Clusters with
+data older than 60 seconds are removed from the view entirely.
 
 
-Themes
-======
+Pod Animations
+==============
 
-The top menu bar allows selecting an UI color theme matching your taste. The theme selection will be saved in the browser's Local Storage.
+* **Creation**: new pods spiral in from a random direction with a scale-down
+  and rotation animation.
+* **Deletion**: removed pods explode outward with a blur and fade effect.
+* **Movement**: when a pod moves between nodes, it smoothly animates to its
+  new position.
+
+
+Clickable Links
+===============
+
+If the server is configured with link URL templates, pods and nodes become
+clickable:
+
+* **Pod click**: opens a new tab using the ``pod_link_url_template`` with
+  ``{cluster}``, ``{namespace}``, and ``{name}`` placeholders.
+* **Node click**: opens a new tab using the ``node_link_url_template`` with
+  ``{cluster}`` and ``{name}`` placeholders.
