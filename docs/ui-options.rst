@@ -2,21 +2,63 @@
 UI Options
 ==========
 
-Kubernetes Operational View has a few options to change the UI behavior.
-All these options are passed in the URL's fragment identifier (starting with ``#``) in the format of key/value pairs separated by semicolons.
+Kubernetes Operational View has several options to change the UI behavior.
+All options are passed in the URL fragment identifier (starting with ``#``)
+as key/value pairs separated by semicolons.
 
 Example URL: ``https://kube-ops-view.example.org/#dashboard=true;reload=600``
 
 
+URL Parameters
+==============
+
+``q``
+    Pod filter search string. Supports name substrings, label matches
+    (``app=web``), and namespace filters (``namespace=default``).
+    Updated automatically when you type in the search field.
+
 ``clusters``
-    Comma separated list of cluster IDs to show.
+    Comma-separated list of cluster IDs to display. Updated when you
+    click on cluster headers to toggle visibility.
+
 ``dashboard``
-    Enable dashboard mode which hides the menu bar.
+    Set to ``true`` or ``1`` to enable dashboard mode, which hides the
+    menu bar. Useful for kiosk or TV displays.
+
 ``reload``
-    Reload the whole page after X seconds. This is useful for unattended TV screens running 24x7 to mitigate JavaScript memory leaks and browser crashes.
-``renderer``
-    Forces the fallback canvas renderer (instead of WebGL) when set to "canvas".
+    Reload the whole page after the given number of seconds. This is
+    useful for unattended screens running 24x7 to mitigate potential
+    JavaScript memory leaks and browser crashes. Set to ``0`` or omit
+    to disable.
+
 ``scale``
-    Set the initial view scale (``1.0`` is 100%).
+    Set the initial view scale. ``1.0`` is 100%. Use values like ``0.5``
+    to zoom out or ``2.0`` to zoom in on startup.
+
 ``podfilter``
-    Set the pod filter mode. Unfiltered pods will be hidden in 'hide' mode (default), greyed otherwise.
+    Controls how non-matching pods are displayed when a search filter is
+    active. ``hide`` (default) makes them invisible. Any other value
+    desaturates them instead.
+
+``renderer``
+    Force a specific PIXI.js renderer. ``auto`` (default) picks the best
+    available, ``canvas`` forces the 2D canvas fallback, ``webgl`` forces
+    WebGL.
+
+``nodefilter``
+    Node name/label filter string. Filters nodes by name substring or
+    label match (``key=value``). URL-encoded.
+
+
+Persistent Settings
+===================
+
+The following selections are stored in the browser's Local Storage and
+restored on next visit:
+
+* **Pod sort** (``sorterFn``) -- current pod sorting option
+* **Theme** (``theme``) -- selected color theme
+* **Status filter** (``statusFilterFn``) -- pod status filter
+* **Node filter** (``nodeFilterFn``) -- node visibility filter
+* **Animations** (``animationsEnabled``) -- pod creation/deletion animations on or off
+* **Filter mode** (``filterMode``) -- ``hide`` or ``grey`` for non-matching pods and nodes

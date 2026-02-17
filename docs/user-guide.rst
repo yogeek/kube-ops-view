@@ -37,8 +37,11 @@ Key                            Action
 ``Home``                       Reset the view to the initial position
 Any printable character        Append to the pod search filter
 ``Backspace``                  Delete last character from the search filter
+``Tab``                        Switch active search between pod and node filter
 ``?``                          Toggle the keyboard shortcuts help panel
 =============================  ===================================================
+
+The active search field's prompt blinks; the inactive field dims to 0.3 alpha.
 
 Modifier-key combinations (Ctrl, Meta) are passed through to the browser and
 do not trigger filtering.
@@ -136,6 +139,38 @@ Cycles through node visibility filters:
 * **SHOW: Ready** -- only nodes with Ready condition True
 
 The selection is persisted in the browser's Local Storage.
+
+
+Node Search
+-----------
+
+The ``N>`` prompt and text field on the far right of the menu bar.
+Press ``Tab`` to switch between pod search and node search. Type characters
+to filter nodes by name or by label (``key=value`` syntax). The search string
+is saved in the URL hash as the ``nodefilter`` parameter.
+
+
+Animation Toggle
+----------------
+
+A clickable ``ANIM: ON`` / ``ANIM: OFF`` label in the menu bar. Click to
+enable or disable pod creation and deletion animations (spiral-in and
+explode-out effects). When animations are off, pods appear and disappear
+instantly. The setting is persisted in the browser's Local Storage.
+
+
+Filter Mode Toggle
+------------------
+
+A clickable ``FILTER: HIDE`` / ``FILTER: GREY`` label in the menu bar. Click
+to switch how non-matching pods and nodes are displayed when a search filter
+is active:
+
+* **HIDE** -- non-matching elements become invisible (alpha filter).
+* **GREY** -- non-matching elements are desaturated (greyed out).
+
+Both pod and node filters use the same mode. The setting is persisted in the
+browser's Local Storage and overrides the ``podfilter`` URL parameter.
 
 
 Pod Status Colors

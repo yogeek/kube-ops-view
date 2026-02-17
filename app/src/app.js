@@ -50,6 +50,9 @@ export default class App {
         this.viewContainerTargetPosition = new PIXI.Point()
         this.bootstrapping = true
 
+        this.animationsEnabled = localStorage.getItem('animationsEnabled') !== '0'
+        this.filterMode = localStorage.getItem('filterMode') || (this.config.filterMode === 'hide' ? 'hide' : 'grey')
+
         this.startDrawingPodsAt = 24
         this.defaultPodsPerRow = 6
         this.defaultWidthOfNodePx = 105
@@ -140,7 +143,7 @@ export default class App {
         }
         this.changeLocationHash('q', searchString)
         // unfiltered pods will be displayed differently depending on the filterMode param : hidden (alpha) or greyed (desaturated)
-        const elementDisplayFilter = this.config.filterMode === 'hide' ? ALPHA_FILTER : DESATURATION_FILTER
+        const elementDisplayFilter = this.filterMode === 'hide' ? ALPHA_FILTER : DESATURATION_FILTER
         const filterableElements = []
         const matchesQuery = this.createMatchesFunctionForQuery(searchString)
         for (const cluster of this.viewContainer.children) {
@@ -174,8 +177,11 @@ export default class App {
 
     applyNodeFilter() {
         this.changeLocationHash('nodefilter', this.nodeFilterString)
+        if (this.nodeSearchText) {
+            this.nodeSearchText.text = this.nodeFilterString
+        }
         const searchString = this.nodeFilterString
-        const elementDisplayFilter = DESATURATION_FILTER
+        const elementDisplayFilter = this.filterMode === 'hide' ? ALPHA_FILTER : DESATURATION_FILTER
         const filterableNodes = []
         for (const cluster of this.viewContainer.children) {
             for (const node of cluster.children) {
@@ -186,7 +192,7 @@ export default class App {
         }
 
         filterableNodes.forEach(value => {
-            if (!value.node.name.includes(searchString)) {
+            if (searchString && !this.nodeLabelMatches(value.node, searchString)) {
                 value.filters = [elementDisplayFilter]
             } else {
                 value.filters = []
@@ -448,11 +454,11 @@ export default class App {
         menuBar.moveTo(0, 32)
         menuBar.lineTo(this.renderer.width, 32)
 
-        // Draw rounded search input box
+        // Draw rounded search input boxes
         menuBar.lineStyle(1, this.theme.primaryColor, 1)
         menuBar.drawRoundedRect(20, 3, 200, 26, 3)
         menuBar.lineStyle(1, this.theme.primaryColor, 1)
-        menuBar.drawRoundedRect(920, 3, 180, 26, 3)
+        menuBar.drawRoundedRect(1126, 3, 150, 26, 3)
         this.stage.addChild(menuBar)
 
         const searchPrompt = new PIXI.Text('>', {
@@ -462,10 +468,6 @@ export default class App {
         })
         searchPrompt.x = 26
         searchPrompt.y = 9
-        PIXI.ticker.shared.add(function (_) {
-            var v = Math.sin((PIXI.ticker.shared.lastTime % 2000) / 2000. * Math.PI)
-            searchPrompt.alpha = v
-        })
         this.stage.addChild(searchPrompt)
 
         const searchText = new PIXI.Text('', {fontFamily: 'ShareTechMono', fontSize: 14, fill: this.theme.primaryColor})
@@ -478,24 +480,31 @@ export default class App {
             fontSize: 14,
             fill: this.theme.primaryColor
         })
-        nodeSearchPrompt.x = 926
+        nodeSearchPrompt.x = 1132
         nodeSearchPrompt.y = 8
-        PIXI.ticker.shared.add(function (_) {
-            var v = Math.sin((PIXI.ticker.shared.lastTime % 2000) / 2000. * Math.PI)
-            nodeSearchPrompt.alpha = v
-        })
         this.stage.addChild(nodeSearchPrompt)
 
+        const app = this
+        PIXI.ticker.shared.add(function (_) {
+            var v = Math.sin((PIXI.ticker.shared.lastTime % 2000) / 2000. * Math.PI)
+            if (app.activeSearchField === 'pod') {
+                searchPrompt.alpha = v
+                nodeSearchPrompt.alpha = 0.3
+            } else {
+                searchPrompt.alpha = 0.3
+                nodeSearchPrompt.alpha = v
+            }
+        })
+
         const nodeSearchText = new PIXI.Text('', {fontFamily: 'ShareTechMono', fontSize: 14, fill: this.theme.primaryColor})
-        nodeSearchText.x = 950
+        nodeSearchText.x = 1158
         nodeSearchText.y = 8
         this.stage.addChild(nodeSearchText)
 
-        const app = this
         const selectBox = new SelectBox(ALL_SORTS, this.sorterFn, function (text, value) {
             app.changeSorting(text, value)
         })
-        selectBox.x = 265
+        selectBox.x = 246
         selectBox.y = 3
         menuBar.addChild(selectBox.draw())
 
@@ -505,7 +514,7 @@ export default class App {
         const themeSelector = new SelectBox(themeOptions, this.theme.name, function (text, value) {
             app.switchTheme(text, value)
         })
-        themeSelector.x = 420
+        themeSelector.x = 404
         themeSelector.y = 3
         menuBar.addChild(themeSelector.draw())
 
@@ -513,16 +522,52 @@ export default class App {
         const statusFilterBox = new SelectBox(ALL_STATUS_FILTERS, this.statusFilterFn, function (text, value) {
             app.changeStatusFilter(text, value)
         })
-        statusFilterBox.x = 585
+        statusFilterBox.x = 570
         statusFilterBox.y = 3
         menuBar.addChild(statusFilterBox.draw())
 
         const nodeFilterBox = new SelectBox(ALL_NODES_FILTERS, this.nodeFilterFn, function (text, value) {
             app.changeNodeFilter(text, value)
         })
-        nodeFilterBox.x = 750
+        nodeFilterBox.x = 768
         nodeFilterBox.y = 3
         menuBar.addChild(nodeFilterBox.draw())
+
+        const animToggleText = new PIXI.Text('ANIM: ' + (this.animationsEnabled ? 'ON' : 'OFF'), {
+            fontFamily: 'ShareTechMono',
+            fontSize: 12,
+            fill: this.theme.primaryColor
+        })
+        animToggleText.x = 964
+        animToggleText.y = 9
+        animToggleText.interactive = true
+        animToggleText.buttonMode = true
+        animToggleText.on('pointerdown', function () {
+            app.animationsEnabled = !app.animationsEnabled
+            localStorage.setItem('animationsEnabled', app.animationsEnabled ? '1' : '0')
+            animToggleText.text = 'ANIM: ' + (app.animationsEnabled ? 'ON' : 'OFF')
+        })
+        this.stage.addChild(animToggleText)
+        this.animToggleText = animToggleText
+
+        const filterToggleText = new PIXI.Text('FILTER: ' + this.filterMode.toUpperCase(), {
+            fontFamily: 'ShareTechMono',
+            fontSize: 12,
+            fill: this.theme.primaryColor
+        })
+        filterToggleText.x = 1032
+        filterToggleText.y = 9
+        filterToggleText.interactive = true
+        filterToggleText.buttonMode = true
+        filterToggleText.on('pointerdown', function () {
+            app.filterMode = app.filterMode === 'hide' ? 'grey' : 'hide'
+            localStorage.setItem('filterMode', app.filterMode)
+            filterToggleText.text = 'FILTER: ' + app.filterMode.toUpperCase()
+            app.filter()
+            app.applyNodeFilter()
+        })
+        this.stage.addChild(filterToggleText)
+        this.filterToggleText = filterToggleText
 
         this.searchText = searchText
         this.nodeSearchText = nodeSearchText
@@ -650,7 +695,7 @@ export default class App {
                 // pod was deleted
                 delete ALL_PODS[key]
                 this.seenPods.delete(key)
-                if (changes < 10) {
+                if (this.animationsEnabled && changes < 10) {
                     // NOTE: we need to do this BEFORE removeChildren()
                     // to get correct global coordinates
                     const globalPos = pod.toGlobal({x: 0, y: 0})
@@ -693,13 +738,14 @@ export default class App {
             }
         }
         this.filter()
+        this.applyNodeFilter()
 
         for (const key of Object.keys(ALL_PODS)) {
             const pod = ALL_PODS[key]
             if (!this.seenPods.has(key)) {
                 // pod was created
                 this.seenPods.add(key)
-                if (!this.bootstrapping && changes < 10) {
+                if (!this.bootstrapping && this.animationsEnabled && changes < 10) {
                     const globalPos = pod.toGlobal({x: 0, y: 0})
                     window.setTimeout(function () {
                         that.animatePodCreation(pod, globalPos)
