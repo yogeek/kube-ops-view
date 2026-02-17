@@ -751,6 +751,23 @@ kbd {
 }
 
 /* --------------------------------------------------------------------------
+   Theme Transitions — smooth color transitions on theme switch
+   -------------------------------------------------------------------------- */
+html {
+  /* Transition CSS variables when theme changes */
+  transition:
+    background-color 250ms ease,
+    color 250ms ease;
+}
+
+.top-bar,
+.status-bar {
+  transition:
+    background-color 250ms ease,
+    border-color 250ms ease;
+}
+
+/* --------------------------------------------------------------------------
    Focus Rings — Accessibility
    -------------------------------------------------------------------------- */
 :focus-visible {
