@@ -516,16 +516,70 @@ html, body {
   opacity: 0;
   transform: translateY(4px);
   transition: opacity 150ms ease, transform 150ms ease;
-  white-space: pre;
   font-family: var(--font-mono);
   color: var(--text-primary);
   display: none;
 }
 
 #tooltip.visible {
-  display: block;
   opacity: 1;
   transform: translateY(0);
+}
+
+/* Tooltip rich content styles */
+.tt-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tt-title {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-primary);
+  margin-bottom: 6px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+  font-family: var(--font-mono);
+  word-break: break-all;
+}
+
+.tt-section {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--accent);
+  margin-top: 6px;
+  margin-bottom: 2px;
+}
+
+.tt-row {
+  display: flex;
+  gap: 8px;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.tt-key {
+  color: var(--text-muted);
+  min-width: 80px;
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+}
+
+.tt-val {
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  word-break: break-all;
+}
+
+.tt-sub {
+  font-size: 11px;
+  color: var(--text-secondary);
+  padding-left: 12px;
+  font-family: var(--font-mono);
+  line-height: 1.5;
 }
 
 /* --------------------------------------------------------------------------
