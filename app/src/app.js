@@ -640,6 +640,12 @@ export default class App {
             this._statusBar.recordUpdate()
         }
 
+        // Update page title with cluster count
+        const clusterCount = clusters.length
+        document.title = clusterCount > 0
+            ? `KOV — ${clusterCount} cluster${clusterCount !== 1 ? 's' : ''}`
+            : 'Kubernetes Operational View'
+
         for (const key of Object.keys(ALL_PODS)) {
             const pod = ALL_PODS[key]
             if (!this.seenPods.has(key)) {

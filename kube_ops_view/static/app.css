@@ -357,6 +357,10 @@ html, body {
   box-shadow: 0 0 0 2px var(--accent-glow);
 }
 
+.tb-select:active {
+  transform: scale(0.98);
+}
+
 .tb-select option {
   background: var(--bg-secondary);
   color: var(--text-primary);
@@ -403,6 +407,10 @@ html, body {
 
 .tb-toggle.active .tb-toggle-dot {
   background: var(--accent);
+}
+
+.tb-toggle:active {
+  transform: scale(0.97);
 }
 
 /* Help button */
