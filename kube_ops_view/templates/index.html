@@ -1,28 +1,59 @@
 <!doctype html>
-<html>
+<html lang="en">
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>Kubernetes Operational View {{ version }}</title>
+        <title>Kubernetes Operational View</title>
         <link rel="shortcut icon" href="{{ route_prefix }}static/favicon.ico">
-<style>* {padding: 0; margin: 0} body { color: #aaaaff; background: #000; }</style>
-<style>
-/* latin */
-@font-face {
-  font-family: 'ShareTechMono';
-  font-style: normal;
-  font-weight: 400;
-  /* ShareTechMono-Regular.ttf: Copyright (c) 2012, Carrois Type Design, Ralph du Carrois (www.carrois.com post@carrois.com), with Reserved Font Name 'Share'
-     License: SIL Open Font License, 1.1 */
-  src: local('Share Tech Mono'), local('ShareTechMono-Regular'), url({{ route_prefix }}static/sharetechmono.woff2) format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2212, U+2215, U+E0FF, U+EFFD, U+F000;
-}
-</style>
+        <!-- Google Fonts — DM Sans (UI) + JetBrains Mono (data/code) -->
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+        <link rel="stylesheet" href="{{ route_prefix }}static/app.css">
+        <style>
+        /* Inline font fallback — ShareTechMono kept for canvas text (PIXI) */
+        @font-face {
+          font-family: 'ShareTechMono';
+          font-style: normal;
+          font-weight: 400;
+          src: local('Share Tech Mono'), local('ShareTechMono-Regular'),
+               url({{ route_prefix }}static/sharetechmono.woff2) format('woff2');
+        }
+        </style>
     </head>
     <body>
-        <!-- make sure the font is loaded -->
-        <div id="loading" style="font-family: ShareTechMono">Loading..</div>
+        <!-- Loading screen (hidden after JS loads) -->
+        <div id="loading">
+            <div class="loading-spinner"></div>
+            <span>Loading Kubernetes clusters…</span>
+        </div>
+
+        <!-- App layout -->
+        <div id="app-layout">
+            <!-- HTML Top Bar (controls) -->
+            <div id="top-bar" class="top-bar" role="toolbar" aria-label="Controls"></div>
+
+            <!-- Canvas area (PIXI.js renders here) -->
+            <div id="canvas-container"></div>
+
+            <!-- HTML Status Bar -->
+            <div id="status-bar" class="status-bar" role="status" aria-live="polite"></div>
+        </div>
+
+        <!-- HTML Tooltip (fixed, follows cursor) -->
+        <div id="tooltip" role="tooltip" aria-live="off"></div>
+
+        <!-- HTML Help Modal -->
+        <div id="help-modal" role="dialog" aria-modal="true" aria-hidden="true" aria-label="Keyboard shortcuts">
+            <div class="help-modal-backdrop"></div>
+            <div class="help-modal-content"></div>
+        </div>
+
         <script src="{{ route_prefix }}static/build/{{ app_js }}"></script>
-        <script>document.getElementById('loading').style.display = 'none'; const app = new App({{ app_config_json|safe }}); app.run()</script>
+        <script>
+            document.getElementById('loading').style.display = 'none';
+            const app = new App({{ app_config_json|safe }});
+            app.run();
+        </script>
     </body>
 </html>

@@ -1,8 +1,10 @@
-import Tooltip from './tooltip.js'
+import TooltipHTML from './components/tooltip-html.js'
+import TopBar from './components/topbar.js'
+import HelpModal from './components/help-modal.js'
+import StatusBar from './components/status-bar.js'
 import Cluster from './cluster.js'
 import {Pod, ALL_PODS, ALL_SORTS, ALL_STATUS_FILTERS} from './pod.js'
 import {ALL_NODES_FILTERS} from './node.js'
-import SelectBox from './selectbox'
 import {Theme, ALL_THEMES} from './themes.js'
 import {DESATURATION_FILTER,ALPHA_FILTER} from './filters.js'
 import {JSON_delta} from './vendor/json_delta.js'
@@ -31,15 +33,15 @@ export default class App {
 
         // check localStorage, use the first function as a default option
         const indexSorterFn = ALL_SORTS.findIndex(obj => obj.text === (localStorage.getItem('sorterFn') || ALL_SORTS[0].text))
-        this.sorterFn = ALL_SORTS[indexSorterFn].value
+        this.sorterFn = ALL_SORTS[Math.max(0, indexSorterFn)].value
 
         // statusFilterFn
         const indexStatusFilterFn = ALL_STATUS_FILTERS.findIndex(obj => obj.text === (localStorage.getItem('statusFilterFn') || ALL_STATUS_FILTERS[0].text))
-        this.statusFilterFn = ALL_STATUS_FILTERS[indexStatusFilterFn].value
+        this.statusFilterFn = ALL_STATUS_FILTERS[Math.max(0, indexStatusFilterFn)].value
 
         // nodeFilterFn
         const indexNodeFilterFn = ALL_NODES_FILTERS.findIndex(obj => obj.text === (localStorage.getItem('nodeFilterFn') || ALL_NODES_FILTERS[0].text))
-        this.nodeFilterFn = ALL_NODES_FILTERS[indexNodeFilterFn].value
+        this.nodeFilterFn = ALL_NODES_FILTERS[Math.max(0, indexNodeFilterFn)].value
 
         this.theme = Theme.get(localStorage.getItem('theme'))
         this.eventSource = null
@@ -59,6 +61,18 @@ export default class App {
         this.defaultHeightOfNodePx = 115
         this.sizeOfPodPx = 13
         this.heightOfTopHandlePx = 15
+
+        // Expose data for TopBar
+        this.allSorts = ALL_SORTS
+        this.allStatusFilters = ALL_STATUS_FILTERS
+        this.allNodeFilters = ALL_NODES_FILTERS
+        this.allThemeNames = Object.keys(ALL_THEMES)
+
+        // HTML components (initialized in initialize())
+        this._topBar = null
+        this._helpModal = null
+        this._statusBar = null
+        this._tooltip = null
     }
 
     parseLocationHash() {
@@ -137,9 +151,9 @@ export default class App {
 
     filter() {
         const searchString = this.filterString
-        if (this.searchText) {
-            // this.searchText might be undefined (dashboard mode)
-            this.searchText.text = searchString
+        // Update HTML search input to reflect keyboard-typed filters
+        if (this._topBar) {
+            this._topBar.updatePodSearch(searchString)
         }
         this.changeLocationHash('q', searchString)
         // unfiltered pods will be displayed differently depending on the filterMode param : hidden (alpha) or greyed (desaturated)
@@ -177,8 +191,9 @@ export default class App {
 
     applyNodeFilter() {
         this.changeLocationHash('nodefilter', this.nodeFilterString)
-        if (this.nodeSearchText) {
-            this.nodeSearchText.text = this.nodeFilterString
+        // Update HTML node search input to reflect keyboard-typed filters
+        if (this._topBar) {
+            this._topBar.updateNodeSearch(this.nodeFilterString)
         }
         const searchString = this.nodeFilterString
         const elementDisplayFilter = this.filterMode === 'hide' ? ALPHA_FILTER : DESATURATION_FILTER
@@ -203,22 +218,57 @@ export default class App {
     initialize() {
         App.current = this
 
-        // create the renderer
+        // Apply theme CSS class on <html>
+        if (!this.config.dashboardMode) {
+            document.body.classList.remove('dashboard-mode')
+        } else {
+            document.body.classList.add('dashboard-mode')
+        }
+
+        // Initialize HTML components
+        this._tooltip = new TooltipHTML()
+        this.tooltip = this._tooltip  // used by cluster/node/pod/bars
+
+        if (!this.config.dashboardMode) {
+            this._topBar = new TopBar(this)
+            this._topBar.create()
+            this._topBar.applyTheme(this.theme.name)
+        }
+
+        this._helpModal = new HelpModal(this)
+        this._helpModal.create()
+
+        this._statusBar = new StatusBar(this)
+        this._statusBar.create()
+
+        // Create the PIXI renderer
         const noWebGL = this.config.renderer === 'canvas'
+        const canvasContainer = document.getElementById('canvas-container')
+        const topBarHeight = this.config.dashboardMode ? 0 : (document.getElementById('top-bar') ? document.getElementById('top-bar').offsetHeight : 48)
+        const statusBarHeight = document.getElementById('status-bar') ? document.getElementById('status-bar').offsetHeight : 28
+        const canvasHeight = window.innerHeight - topBarHeight - statusBarHeight
+
         const renderer = PIXI.autoDetectRenderer(256, 256, {resolution: 2}, noWebGL)
         renderer.view.style.display = 'block'
         renderer.autoResize = true
-        renderer.resize(window.innerWidth, window.innerHeight)
+        renderer.resize(window.innerWidth, canvasHeight)
 
-        window.onresize = function () {
-            renderer.resize(window.innerWidth, window.innerHeight)
+        // Set canvas offset for HTML tooltip positioning
+        if (this._tooltip) {
+            this._tooltip.setCanvasOffset(topBarHeight)
         }
 
-        //Add the canvas to the HTML document
-        document.body.appendChild(renderer.view)
+        window.onresize = () => {
+            const tH = this.config.dashboardMode ? 0 : (document.getElementById('top-bar') ? document.getElementById('top-bar').offsetHeight : 48)
+            const sH = document.getElementById('status-bar') ? document.getElementById('status-bar').offsetHeight : 28
+            renderer.resize(window.innerWidth, window.innerHeight - tH - sH)
+        }
+
+        // Append canvas to the canvas container div
+        canvasContainer.appendChild(renderer.view)
         this.renderer = renderer
 
-        //Create a container object called the `stage`
+        // Create a container object called the `stage`
         this.stage = new PIXI.Container()
 
         this.registerEventListeners()
@@ -233,6 +283,28 @@ export default class App {
 
     registerEventListeners() {
         function downHandler(event) {
+            // Skip if focus is in an HTML input/select (let the browser handle it)
+            const tag = event.target && event.target.tagName
+            if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') {
+                // Still handle Tab to switch focus between search fields
+                if (event.key === 'Tab') {
+                    this.activeSearchField = this.activeSearchField === 'pod' ? 'node' : 'pod'
+                    event.preventDefault()
+                    if (this._topBar) {
+                        if (this.activeSearchField === 'pod') {
+                            this._topBar.focusPodSearch()
+                        } else {
+                            this._topBar.focusNodeSearch()
+                        }
+                    }
+                }
+                // Escape closes help modal
+                if (event.key === 'Escape' && this._helpModal && this._helpModal.isVisible) {
+                    this._helpModal.hide()
+                }
+                return
+            }
+
             const panAmount = 20
             if (event.key == 'ArrowLeft') {
                 this.viewContainerTargetPosition.x += panAmount
@@ -254,15 +326,28 @@ export default class App {
             }
             else if (event.key == 'Home') {
                 this.viewContainerTargetPosition.x = 20
-                this.viewContainerTargetPosition.y = this.config.dashboardMode ? 20 : 40
+                this.viewContainerTargetPosition.y = 20
             }
             else if (event.key === '?') {
-                this.helpPanel.visible = !this.helpPanel.visible
+                this.toggleHelpModal()
                 event.preventDefault()
+            }
+            else if (event.key === 'Escape') {
+                if (this._helpModal && this._helpModal.isVisible) {
+                    this._helpModal.hide()
+                    event.preventDefault()
+                }
             }
             else if (event.key == 'Tab') {
                 this.activeSearchField = this.activeSearchField === 'pod' ? 'node' : 'pod'
                 event.preventDefault()
+                if (this._topBar) {
+                    if (this.activeSearchField === 'pod') {
+                        this._topBar.focusPodSearch()
+                    } else {
+                        this._topBar.focusNodeSearch()
+                    }
+                }
             }
             else if (event.key && event.key.length == 1 && !event.ctrlKey && !event.metaKey) {
                 if (this.activeSearchField === 'pod') {
@@ -393,184 +478,10 @@ export default class App {
         })
     }
 
-    drawHelpPanel() {
-        const panelWidth = 400
-        const panelHeight = 350
-        const centerX = (this.renderer.width - panelWidth) / 2
-        const centerY = (this.renderer.height - panelHeight) / 2
-
-        const panel = new PIXI.Graphics()
-        panel.beginFill(0x111122, 0.95)
-        panel.drawRoundedRect(0, 0, panelWidth, panelHeight, 8)
-        panel.x = centerX
-        panel.y = centerY
-        panel.visible = false
-
-        const shortcuts = [
-            'Arrow keys: Pan view',
-            'Page Up/Down: Fast pan',
-            'Home: Reset position',
-            'Scroll wheel: Zoom',
-            'Type text: Filter pods',
-            'Tab: Switch to node filter',
-            'Backspace: Delete filter char',
-            '?: Toggle this help'
-        ]
-
-        let y = 20
-        const title = new PIXI.Text('Keyboard Shortcuts', {
-            fontFamily: 'ShareTechMono',
-            fontSize: 16,
-            fill: 0xffffff
-        })
-        title.x = 20
-        title.y = y
-        panel.addChild(title)
-        y += 30
-
-        for (const shortcut of shortcuts) {
-            const text = new PIXI.Text(shortcut, {
-                fontFamily: 'ShareTechMono',
-                fontSize: 12,
-                fill: 0xcccccc
-            })
-            text.x = 20
-            text.y = y
-            panel.addChild(text)
-            y += 28
+    toggleHelpModal() {
+        if (this._helpModal) {
+            this._helpModal.toggle()
         }
-
-        return panel
-    }
-
-    drawMenuBar() {
-        const menuBar = new PIXI.Graphics()
-        menuBar.beginFill(this.theme.secondaryColor, 1)
-        menuBar.drawRect(0, 0, this.renderer.width, 32)
-
-        // Add 1px bottom border with brighter color (slightly lighter than secondaryColor)
-        const brighterColor = (this.theme.secondaryColor + 0x111111) & 0xffffff
-        menuBar.lineStyle(1, brighterColor, 1)
-        menuBar.moveTo(0, 32)
-        menuBar.lineTo(this.renderer.width, 32)
-
-        // Draw rounded search input boxes
-        menuBar.lineStyle(1, this.theme.primaryColor, 1)
-        menuBar.drawRoundedRect(20, 3, 200, 26, 3)
-        menuBar.lineStyle(1, this.theme.primaryColor, 1)
-        menuBar.drawRoundedRect(1126, 3, 150, 26, 3)
-        this.stage.addChild(menuBar)
-
-        const searchPrompt = new PIXI.Text('>', {
-            fontFamily: 'ShareTechMono',
-            fontSize: 14,
-            fill: this.theme.primaryColor
-        })
-        searchPrompt.x = 26
-        searchPrompt.y = 9
-        this.stage.addChild(searchPrompt)
-
-        const searchText = new PIXI.Text('', {fontFamily: 'ShareTechMono', fontSize: 14, fill: this.theme.primaryColor})
-        searchText.x = 40
-        searchText.y = 9
-        this.stage.addChild(searchText)
-
-        const nodeSearchPrompt = new PIXI.Text('N>', {
-            fontFamily: 'ShareTechMono',
-            fontSize: 14,
-            fill: this.theme.primaryColor
-        })
-        nodeSearchPrompt.x = 1132
-        nodeSearchPrompt.y = 8
-        this.stage.addChild(nodeSearchPrompt)
-
-        const app = this
-        PIXI.ticker.shared.add(function (_) {
-            var v = Math.sin((PIXI.ticker.shared.lastTime % 2000) / 2000. * Math.PI)
-            if (app.activeSearchField === 'pod') {
-                searchPrompt.alpha = v
-                nodeSearchPrompt.alpha = 0.3
-            } else {
-                searchPrompt.alpha = 0.3
-                nodeSearchPrompt.alpha = v
-            }
-        })
-
-        const nodeSearchText = new PIXI.Text('', {fontFamily: 'ShareTechMono', fontSize: 14, fill: this.theme.primaryColor})
-        nodeSearchText.x = 1158
-        nodeSearchText.y = 8
-        this.stage.addChild(nodeSearchText)
-
-        const selectBox = new SelectBox(ALL_SORTS, this.sorterFn, function (text, value) {
-            app.changeSorting(text, value)
-        })
-        selectBox.x = 246
-        selectBox.y = 3
-        menuBar.addChild(selectBox.draw())
-
-        const themeOptions = Object.keys(ALL_THEMES).sort().map(name => {
-            return {text: name.toUpperCase(), value: name}
-        })
-        const themeSelector = new SelectBox(themeOptions, this.theme.name, function (text, value) {
-            app.switchTheme(text, value)
-        })
-        themeSelector.x = 404
-        themeSelector.y = 3
-        menuBar.addChild(themeSelector.draw())
-
-
-        const statusFilterBox = new SelectBox(ALL_STATUS_FILTERS, this.statusFilterFn, function (text, value) {
-            app.changeStatusFilter(text, value)
-        })
-        statusFilterBox.x = 570
-        statusFilterBox.y = 3
-        menuBar.addChild(statusFilterBox.draw())
-
-        const nodeFilterBox = new SelectBox(ALL_NODES_FILTERS, this.nodeFilterFn, function (text, value) {
-            app.changeNodeFilter(text, value)
-        })
-        nodeFilterBox.x = 768
-        nodeFilterBox.y = 3
-        menuBar.addChild(nodeFilterBox.draw())
-
-        const animToggleText = new PIXI.Text('ANIM: ' + (this.animationsEnabled ? 'ON' : 'OFF'), {
-            fontFamily: 'ShareTechMono',
-            fontSize: 12,
-            fill: this.theme.primaryColor
-        })
-        animToggleText.x = 964
-        animToggleText.y = 9
-        animToggleText.interactive = true
-        animToggleText.buttonMode = true
-        animToggleText.on('pointerdown', function () {
-            app.animationsEnabled = !app.animationsEnabled
-            localStorage.setItem('animationsEnabled', app.animationsEnabled ? '1' : '0')
-            animToggleText.text = 'ANIM: ' + (app.animationsEnabled ? 'ON' : 'OFF')
-        })
-        this.stage.addChild(animToggleText)
-        this.animToggleText = animToggleText
-
-        const filterToggleText = new PIXI.Text('FILTER: ' + this.filterMode.toUpperCase(), {
-            fontFamily: 'ShareTechMono',
-            fontSize: 12,
-            fill: this.theme.primaryColor
-        })
-        filterToggleText.x = 1032
-        filterToggleText.y = 9
-        filterToggleText.interactive = true
-        filterToggleText.buttonMode = true
-        filterToggleText.on('pointerdown', function () {
-            app.filterMode = app.filterMode === 'hide' ? 'grey' : 'hide'
-            localStorage.setItem('filterMode', app.filterMode)
-            filterToggleText.text = 'FILTER: ' + app.filterMode.toUpperCase()
-            app.filter()
-            app.applyNodeFilter()
-        })
-        this.stage.addChild(filterToggleText)
-        this.filterToggleText = filterToggleText
-
-        this.searchText = searchText
-        this.nodeSearchText = nodeSearchText
     }
 
     draw() {
@@ -580,25 +491,12 @@ export default class App {
         const viewContainer = new PIXI.Container()
         viewContainer.scale.set(this.config.initialScale)
         viewContainer.x = 20
-        viewContainer.y = this.config.dashboardMode ? 20 : 40
+        viewContainer.y = 20
         this.viewContainerTargetPosition.x = viewContainer.x
         this.viewContainerTargetPosition.y = viewContainer.y
         this.stage.addChild(viewContainer)
 
-        if (!this.config.dashboardMode) {
-            this.drawMenuBar()
-        }
-
-        const tooltip = this.tooltip || new Tooltip()
-        tooltip.draw()
-        this.stage.addChild(tooltip)
-
-        const helpPanel = this.helpPanel || this.drawHelpPanel()
-        this.stage.addChild(helpPanel)
-
         this.viewContainer = viewContainer
-        this.tooltip = tooltip
-        this.helpPanel = helpPanel
     }
 
     animatePodCreation(originalPod, globalPosition) {
@@ -611,9 +509,6 @@ export default class App {
         const cos = Math.cos(angle)
         const sin = Math.sin(angle)
         const distance = Math.max(200, Math.random() * Math.min(this.renderer.width, this.renderer.height))
-        // blur filter looks cool, but has huge performance penalty
-        // const blur = new PIXI.filters.BlurFilter(20, 2)
-        // pod.filters = [blur]
         pod.pivot.x = pod.width / 2
         pod.pivot.y = pod.height / 2
         pod.alpha = 0
@@ -629,7 +524,6 @@ export default class App {
             pod.y = targetPosition.y + (distance * sin * (1 - progress))
             pod.alpha = progress
             pod.rotation = progress * progress * Math.PI * 2
-            // blur.blur = (1 - alpha) * 20
             pod.scale.set(scale)
             if (progress >= 1) {
                 PIXI.ticker.shared.remove(tick)
@@ -740,6 +634,12 @@ export default class App {
         this.filter()
         this.applyNodeFilter()
 
+        // Update status bar cluster count
+        if (this._statusBar) {
+            this._statusBar.setClusterCount(clusters.length)
+            this._statusBar.recordUpdate()
+        }
+
         for (const key of Object.keys(ALL_PODS)) {
             const pod = ALL_PODS[key]
             if (!this.seenPods.has(key)) {
@@ -789,9 +689,13 @@ export default class App {
 
     switchTheme(text, newTheme) {
         this.theme = Theme.get(newTheme)
+        localStorage.setItem('theme', newTheme)
+        // Apply CSS theme class
+        if (this._topBar) {
+            this._topBar.applyTheme(newTheme)
+        }
         this.draw()
         this.update()
-        localStorage.setItem('theme', newTheme)
     }
 
     toggleCluster(clusterId) {
@@ -843,6 +747,9 @@ export default class App {
             this.eventSource = null
             this.connectTime = null
         }
+        if (this._statusBar) {
+            this._statusBar.setReconnecting()
+        }
     }
 
     refreshLastQueryTime(clusterId) {
@@ -868,6 +775,9 @@ export default class App {
         this.keepAlive()
         eventSource.onerror = function (_event) {
             that._errors++
+            if (that._statusBar) {
+                that._statusBar.setError()
+            }
             if (that._errors <= 1) {
                 // immediately reconnect on first error
                 that.connect()
@@ -879,6 +789,9 @@ export default class App {
         eventSource.addEventListener('clusterupdate', function (event) {
             that._errors = 0
             that.keepAlive()
+            if (that._statusBar) {
+                that._statusBar.setConnected()
+            }
             const cluster = JSON.parse(event.data)
             const status = that.clusterStatuses.get(cluster.id)
             const nowSeconds = Date.now() / 1000
@@ -892,6 +805,9 @@ export default class App {
         eventSource.addEventListener('clusterdelta', function (event) {
             that._errors = 0
             that.keepAlive()
+            if (that._statusBar) {
+                that._statusBar.setConnected()
+            }
             const data = JSON.parse(event.data)
             // we received some delta => we know that the cluster query succeeded!
             that.refreshLastQueryTime(data.cluster_id)
@@ -907,6 +823,9 @@ export default class App {
         eventSource.addEventListener('clusterstatus', function (event) {
             that._errors = 0
             that.keepAlive()
+            if (that._statusBar) {
+                that._statusBar.setConnected()
+            }
             const data = JSON.parse(event.data)
             that.clusterStatuses.set(data.cluster_id, data.status)
         })

@@ -89,8 +89,8 @@ def test_user_guide_documents_keyboard_shortcuts():
     assert "Backspace" in guide
     assert "?" in guide
 
-    # Verify the help panel exists in app.js
-    assert "drawHelpPanel" in app_js
+    # Verify the help panel/modal exists in app.js (HTML modal replaced PIXI panel)
+    assert "HelpModal" in app_js or "help-modal" in app_js or "toggleHelpModal" in app_js
 
 
 def test_user_guide_documents_search_modes():

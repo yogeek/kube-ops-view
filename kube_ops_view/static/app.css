@@ -1,0 +1,756 @@
+/* ==========================================================================
+   Kube Ops View — Design System
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   CSS Custom Properties — Base (Dark Theme)
+   -------------------------------------------------------------------------- */
+:root {
+  /* Base palette */
+  --bg-primary:    #0f1117;
+  --bg-secondary:  #1a1d27;
+  --bg-tertiary:   #242836;
+  --bg-hover:      #2d3244;
+
+  /* Text */
+  --text-primary:  #e8eaed;
+  --text-secondary:#9aa0b0;
+  --text-muted:    #5f6577;
+
+  /* Accent */
+  --accent:        #4a9eff;
+  --accent-dim:    #2a5a99;
+  --accent-glow:   rgba(74, 158, 255, 0.15);
+
+  /* Status colors */
+  --status-ok:     #4ade80;
+  --status-warn:   #fbbf24;
+  --status-error:  #f87171;
+  --status-info:   #60a5fa;
+  --status-muted:  #6b7280;
+
+  /* Borders */
+  --border:        rgba(255, 255, 255, 0.08);
+  --border-accent: rgba(74, 158, 255, 0.3);
+
+  /* Shadows */
+  --shadow-sm:     0 1px 2px rgba(0,0,0,0.3);
+  --shadow-md:     0 4px 12px rgba(0,0,0,0.4);
+  --shadow-lg:     0 8px 32px rgba(0,0,0,0.5);
+
+  /* Typography */
+  --font-ui:    'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono:  'JetBrains Mono', 'Cascadia Code', 'Fira Code', 'Courier New', monospace;
+
+  /* Spacing */
+  --top-bar-height:    48px;
+  --status-bar-height: 28px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+}
+
+/* --------------------------------------------------------------------------
+   Theme Variants — class on <html>
+   -------------------------------------------------------------------------- */
+html.theme-green {
+  --bg-primary:   #0a1208;
+  --bg-secondary: #0f1f0d;
+  --bg-tertiary:  #182b15;
+  --bg-hover:     #1f371b;
+  --accent:       #4ade80;
+  --accent-dim:   #166534;
+  --accent-glow:  rgba(74, 222, 128, 0.15);
+  --text-primary: #d1fae5;
+  --text-secondary:#86efac;
+  --border-accent: rgba(74, 222, 128, 0.3);
+}
+
+html.theme-grey {
+  --bg-primary:   #111111;
+  --bg-secondary: #1e1e1e;
+  --bg-tertiary:  #2a2a2a;
+  --bg-hover:     #333333;
+  --accent:       #eeeeee;
+  --accent-dim:   #888888;
+  --accent-glow:  rgba(238, 238, 238, 0.1);
+  --text-primary: #eeeeee;
+  --text-secondary:#aaaaaa;
+  --border-accent: rgba(238, 238, 238, 0.2);
+}
+
+html.theme-blackandwhite {
+  --bg-primary:   #000000;
+  --bg-secondary: #0a0a0a;
+  --bg-tertiary:  #141414;
+  --bg-hover:     #1e1e1e;
+  --accent:       #ffffff;
+  --accent-dim:   #888888;
+  --accent-glow:  rgba(255, 255, 255, 0.1);
+  --text-primary: #ffffff;
+  --text-secondary:#cccccc;
+  --border-accent: rgba(255, 255, 255, 0.3);
+}
+
+html.theme-sepia {
+  --bg-primary:   #1a1108;
+  --bg-secondary: #241808;
+  --bg-tertiary:  #2e2010;
+  --bg-hover:     #3a2a18;
+  --accent:       #d4a574;
+  --accent-dim:   #8b6340;
+  --accent-glow:  rgba(212, 165, 116, 0.15);
+  --text-primary: #f5deb3;
+  --text-secondary:#c8a87a;
+  --border-accent: rgba(212, 165, 116, 0.3);
+}
+
+html.theme-modern {
+  --bg-primary:   #0d1117;
+  --bg-secondary: #161b22;
+  --bg-tertiary:  #21262d;
+  --bg-hover:     #2d333b;
+  --accent:       #4fc3f7;
+  --accent-dim:   #0288d1;
+  --accent-glow:  rgba(79, 195, 247, 0.15);
+  --text-primary: #c9d1d9;
+  --text-secondary:#8b949e;
+  --border-accent: rgba(79, 195, 247, 0.3);
+}
+
+html.theme-solarized {
+  --bg-primary:   #002b36;
+  --bg-secondary: #073642;
+  --bg-tertiary:  #0d4252;
+  --bg-hover:     #134f62;
+  --accent:       #268bd2;
+  --accent-dim:   #1a5c99;
+  --accent-glow:  rgba(38, 139, 210, 0.15);
+  --text-primary: #839496;
+  --text-secondary:#657b83;
+  --border-accent: rgba(38, 139, 210, 0.3);
+}
+
+html.theme-highcontrast {
+  --bg-primary:   #000000;
+  --bg-secondary: #0a0a0a;
+  --bg-tertiary:  #141414;
+  --bg-hover:     #1e1e1e;
+  --accent:       #ffff00;
+  --accent-dim:   #aaaa00;
+  --accent-glow:  rgba(255, 255, 0, 0.15);
+  --text-primary: #ffffff;
+  --text-secondary:#ffff00;
+  --border-accent: rgba(255, 255, 0, 0.5);
+}
+
+html.theme-polaroid {
+  --bg-primary:   #1a1118;
+  --bg-secondary: #241822;
+  --bg-tertiary:  #2e1f2c;
+  --bg-hover:     #3a2838;
+  --accent:       #c084fc;
+  --accent-dim:   #7c3aed;
+  --accent-glow:  rgba(192, 132, 252, 0.15);
+  --text-primary: #f5e6ff;
+  --text-secondary:#c4a8d4;
+  --border-accent: rgba(192, 132, 252, 0.3);
+}
+
+html.theme-crt {
+  --bg-primary:   #000800;
+  --bg-secondary: #001200;
+  --bg-tertiary:  #001a00;
+  --bg-hover:     #002200;
+  --accent:       #00ff41;
+  --accent-dim:   #00aa2c;
+  --accent-glow:  rgba(0, 255, 65, 0.15);
+  --text-primary: #00ff41;
+  --text-secondary:#00cc35;
+  --border-accent: rgba(0, 255, 65, 0.4);
+}
+
+/* --------------------------------------------------------------------------
+   Reset & Base
+   -------------------------------------------------------------------------- */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  height: 100%;
+  overflow: hidden;
+  font-family: var(--font-ui);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+/* --------------------------------------------------------------------------
+   Layout
+   -------------------------------------------------------------------------- */
+#app-layout {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+}
+
+#canvas-container {
+  flex: 1;
+  overflow: hidden;
+  position: relative;
+}
+
+#canvas-container canvas {
+  display: block;
+}
+
+/* --------------------------------------------------------------------------
+   Top Bar
+   -------------------------------------------------------------------------- */
+.top-bar {
+  height: var(--top-bar-height);
+  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  gap: 8px;
+  flex-shrink: 0;
+  z-index: 100;
+  box-shadow: var(--shadow-sm);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.top-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.top-bar-logo {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--accent);
+  white-space: nowrap;
+  margin-right: 4px;
+  letter-spacing: 0.05em;
+  opacity: 0.9;
+}
+
+.top-bar-sep {
+  width: 1px;
+  height: 24px;
+  background: var(--border);
+  flex-shrink: 0;
+}
+
+/* Search inputs */
+.search-wrap {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.search-icon {
+  position: absolute;
+  left: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-muted);
+  pointer-events: none;
+  font-size: 12px;
+  line-height: 1;
+}
+
+.search-input {
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  height: 32px;
+  padding: 0 28px 0 28px;
+  width: 180px;
+  outline: none;
+  transition: border-color 150ms ease, background 150ms ease;
+}
+
+.search-input::placeholder {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+}
+
+.search-input:focus {
+  border-color: var(--accent);
+  background: var(--bg-hover);
+  box-shadow: 0 0 0 2px var(--accent-glow);
+}
+
+.search-input.active {
+  border-color: var(--accent);
+}
+
+.search-clear {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 2px;
+  line-height: 1;
+  font-size: 14px;
+  display: none;
+  border-radius: 50%;
+  width: 18px;
+  height: 18px;
+  align-items: center;
+  justify-content: center;
+}
+
+.search-clear:hover {
+  color: var(--text-primary);
+  background: var(--bg-hover);
+}
+
+.search-clear.visible {
+  display: flex;
+}
+
+/* Select dropdowns */
+.tb-select {
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  height: 32px;
+  padding: 0 24px 0 10px;
+  outline: none;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%235f6577' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  flex-shrink: 0;
+  transition: border-color 150ms ease, background 150ms ease;
+}
+
+.tb-select:hover {
+  border-color: var(--accent-dim);
+  background-color: var(--bg-hover);
+}
+
+.tb-select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-glow);
+}
+
+.tb-select option {
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+}
+
+/* Toggle buttons */
+.tb-toggle {
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  color: var(--text-secondary);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  height: 32px;
+  padding: 0 12px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: all 150ms ease;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tb-toggle:hover {
+  border-color: var(--accent-dim);
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.tb-toggle.active {
+  border-color: var(--accent);
+  background: var(--accent-glow);
+  color: var(--accent);
+}
+
+.tb-toggle-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  transition: background 150ms ease;
+}
+
+.tb-toggle.active .tb-toggle-dot {
+  background: var(--accent);
+}
+
+/* Help button */
+.tb-help {
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  color: var(--text-muted);
+  font-size: 14px;
+  height: 32px;
+  width: 32px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 150ms ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: auto;
+}
+
+.tb-help:hover {
+  border-color: var(--accent-dim);
+  color: var(--text-primary);
+  background: var(--bg-hover);
+}
+
+/* --------------------------------------------------------------------------
+   Status Bar
+   -------------------------------------------------------------------------- */
+.status-bar {
+  height: var(--status-bar-height);
+  background: var(--bg-secondary);
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+  gap: 16px;
+  font-size: 11px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+  z-index: 100;
+}
+
+.status-indicator {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--status-muted);
+  flex-shrink: 0;
+}
+
+.status-dot.connected {
+  background: var(--status-ok);
+}
+
+.status-dot.reconnecting {
+  background: var(--status-warn);
+  animation: pulse-dot 1s ease infinite;
+}
+
+.status-dot.error {
+  background: var(--status-error);
+}
+
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
+
+.status-label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.status-sep {
+  width: 1px;
+  height: 12px;
+  background: var(--border);
+}
+
+.status-cluster-count {
+  font-family: var(--font-mono);
+}
+
+.status-last-update {
+  font-family: var(--font-mono);
+  margin-left: auto;
+}
+
+/* --------------------------------------------------------------------------
+   Tooltip
+   -------------------------------------------------------------------------- */
+#tooltip {
+  position: fixed;
+  z-index: 9999;
+  pointer-events: none;
+  max-width: 360px;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  padding: 10px 12px;
+  font-size: 12px;
+  line-height: 1.5;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 150ms ease, transform 150ms ease;
+  white-space: pre;
+  font-family: var(--font-mono);
+  color: var(--text-primary);
+  display: none;
+}
+
+#tooltip.visible {
+  display: block;
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* --------------------------------------------------------------------------
+   Help Modal
+   -------------------------------------------------------------------------- */
+#help-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: none;
+  align-items: center;
+  justify-content: center;
+}
+
+#help-modal.visible {
+  display: flex;
+}
+
+.help-modal-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+.help-modal-content {
+  position: relative;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-lg);
+  padding: 24px 28px;
+  width: 480px;
+  max-width: calc(100vw - 48px);
+  max-height: calc(100vh - 96px);
+  overflow-y: auto;
+  animation: modal-in 200ms ease;
+}
+
+@keyframes modal-in {
+  from {
+    opacity: 0;
+    transform: scale(0.95) translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.help-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+
+.help-modal-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-primary);
+  letter-spacing: 0.02em;
+}
+
+.help-modal-close {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 18px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 150ms ease;
+}
+
+.help-modal-close:hover {
+  color: var(--text-primary);
+  background: var(--bg-hover);
+}
+
+.help-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.help-table tr {
+  border-bottom: 1px solid var(--border);
+}
+
+.help-table tr:last-child {
+  border-bottom: none;
+}
+
+.help-table td {
+  padding: 8px 0;
+  vertical-align: top;
+}
+
+.help-key {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--accent);
+  white-space: nowrap;
+  padding-right: 16px;
+  padding-top: 9px;
+}
+
+kbd {
+  display: inline-block;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 1px 6px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-primary);
+  margin: 0 2px;
+}
+
+.help-desc {
+  font-size: 12px;
+  color: var(--text-secondary);
+  padding-top: 7px;
+}
+
+.help-section-title {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  padding: 12px 0 4px;
+}
+
+/* --------------------------------------------------------------------------
+   Loading Screen
+   -------------------------------------------------------------------------- */
+#loading {
+  position: fixed;
+  inset: 0;
+  z-index: 20000;
+  background: var(--bg-primary);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-family: var(--font-ui);
+}
+
+.loading-spinner {
+  width: 36px;
+  height: 36px;
+  border: 2px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* --------------------------------------------------------------------------
+   Focus Rings — Accessibility
+   -------------------------------------------------------------------------- */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+button:focus:not(:focus-visible),
+select:focus:not(:focus-visible),
+input:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* --------------------------------------------------------------------------
+   Dashboard Mode — hides controls
+   -------------------------------------------------------------------------- */
+body.dashboard-mode .top-bar,
+body.dashboard-mode .status-bar {
+  display: none;
+}
+
+/* --------------------------------------------------------------------------
+   Responsive — narrow screens
+   -------------------------------------------------------------------------- */
+@media (max-width: 900px) {
+  .top-bar {
+    flex-wrap: nowrap;
+    height: var(--top-bar-height);
+  }
+
+  .search-input {
+    width: 130px;
+  }
+
+  .tb-select {
+    font-size: 11px;
+  }
+}
+
+@media (max-width: 640px) {
+  .top-bar {
+    padding: 0 8px;
+    gap: 4px;
+  }
+
+  .top-bar-logo {
+    display: none;
+  }
+
+  .top-bar-sep {
+    display: none;
+  }
+
+  .search-input {
+    width: 100px;
+  }
+}
