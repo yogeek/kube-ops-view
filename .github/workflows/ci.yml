@@ -1,0 +1,107 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    name: Frontend (lint + build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+
+      # Node >=18 is required: webpack 4 hashes with MD4, which OpenSSL 3 removed,
+      # so the build scripts set NODE_OPTIONS=--openssl-legacy-provider — a flag that
+      # only exists on Node >=17. 24 matches the version used by `make appjs`.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Build bundle
+        run: npm run build
+
+      # The Dockerfile copies kube_ops_view/, which must already contain the built
+      # bundle (static/build is gitignored), so hand it to the docker job.
+      - name: Upload bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: js-bundle
+          path: kube_ops_view/static/build/
+          if-no-files-found: error
+          retention-days: 1
+
+  backend:
+    name: Backend (pytest, Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # 3.11 matches the Dockerfile; 3.12 guards against version drift.
+        python-version: ['3.11', '3.12']
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install poetry
+        run: pipx install poetry
+
+      - name: Install dependencies
+        run: poetry install --no-interaction --no-ansi
+
+      - name: Run tests
+        run: poetry run pytest -v
+
+  docker:
+    name: Docker image builds
+    runs-on: ubuntu-latest
+    needs: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: js-bundle
+          path: kube_ops_view/static/build/
+
+      # Build only — never pushed. This guards the packaging path, which is how the
+      # image is actually produced (`make docker`).
+      - name: Build image
+        run: docker build --build-arg "VERSION=ci-${GITHUB_SHA::7}" -t kube-ops-view:ci .
+
+      - name: Smoke test the image
+        run: |
+          docker run -d --name kov -p 8080:8080 kube-ops-view:ci --mock
+          for i in $(seq 1 30); do
+            if curl -sf -o /dev/null http://localhost:8080/health; then
+              echo "health endpoint OK"
+              curl -sf -o /dev/null http://localhost:8080/ && echo "index OK"
+              docker rm -f kov
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "container did not become healthy; logs:"
+          docker logs kov
+          docker rm -f kov
+          exit 1
