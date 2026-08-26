@@ -3,6 +3,10 @@
   "version": "1.0.0",
   "description": "=========================== Kubernetes Operational View ===========================",
   "main": "src/app.js",
+  "//": "Node >=18 is required because webpack 4 hashes with MD4, which OpenSSL 3 removed; the build scripts work around it with NODE_OPTIONS=--openssl-legacy-provider, a flag that only exists on Node >=17.",
+  "engines": {
+    "node": ">=18"
+  },
   "config": {
     "buildDir": "../kube_ops_view/static/build"
   },
