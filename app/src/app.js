@@ -151,59 +151,13 @@ export default class App {
         }
     }
 
-    nameMatches(pod, searchString) {
-        const name = pod.name
-        return name && name.includes(searchString)
-    }
-
-    nodeNameMatches(node, searchString) {
-        if (!searchString) {
-            return true
-        }
-        const name = node.name
-        return name && name.toLowerCase().includes(searchString.toLowerCase())
-    }
-
-    labelMatches(pod, name, value) {
-        const labels = pod.labels
-        return labels && labels[name] === value
-    }
-
-    nodeLabelMatches(node, query) {
-        if (!query) {
-            return true
-        }
-        const sepIdx = query.indexOf('=')
-        if (sepIdx < 0) {
-            return this.nodeNameMatches(node, query)
-        }
-        // slice rather than split('=', 2): a label VALUE may itself contain '='
-        const key = query.substring(0, sepIdx)
-        const value = query.substring(sepIdx + 1)
-        const labels = node.labels
-        return Boolean(labels && labels[key] === value)
-    }
-
-    namespaceMatches(pod, value) {
-        return pod.namespace === value
-    }
-
     createMatchesFunctionForQuery(query) {
-        if (query.startsWith('namespace=')) {
-            // filter by namespace
-            const value = query.substring('namespace='.length)
-            return pod => this.namespaceMatches(pod, value)
-        } else if (query.includes('=')) {
-            // filter by label (a label VALUE may itself contain '=')
-            const sepIdx = query.indexOf('=')
-            const label = query.substring(0, sepIdx)
-            const value = query.substring(sepIdx + 1)
-            return pod => this.labelMatches(pod, label, value)
-        }
-        else {
-            // filter by name
-            return pod => this.nameMatches(pod, query)
-        }
+        const terms = filterQuery.parseQuery(query)
+        return pod => filterQuery.matchesTerms(terms, pod)
+    }
+
+    nodeMatches(node, query) {
+        return filterQuery.matchesTerms(filterQuery.parseQuery(query), node)
     }
 
     /**
@@ -273,7 +227,7 @@ export default class App {
                 if (!node.node) { // not an actual node (unassigned pod)
                     continue
                 }
-                const filteredOut = Boolean(searchString) && !this.nodeLabelMatches(node.node, searchString)
+                const filteredOut = Boolean(searchString) && !this.nodeMatches(node.node, searchString)
                 this._setDisplayFilter(node, elementDisplayFilter, filteredOut)
             }
         }
