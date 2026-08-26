@@ -71,15 +71,27 @@ described below from left to right.
 Pod Search
 ----------
 
-The blinking ``>`` prompt and text field on the far left.
-Type characters to filter pods in real time. The search string is saved in
-the URL hash as the ``q`` parameter, so you can share filtered views via URL.
+The ``Filter pods…`` field in the PODS group of the top bar. Type to filter pods,
+or click the button next to a label in a pod's tooltip.
 
-Search supports three modes:
+Several criteria can be combined with commas, and **all** of them must match, the
+same way ``kubectl get pods -l app=api,env=prod`` works::
 
-* **Name**: type a substring (e.g. ``nginx``) to match pod names.
-* **Label**: include ``=`` to match a label (e.g. ``app=web``).
-* **Namespace**: start with ``namespace=`` (e.g. ``namespace=default``).
+    nginx                    pods whose name contains "nginx" (case-insensitive)
+    app=api                  pods with the label app=api
+    app=api,env=prod         pods with BOTH labels
+    nginx,app=api            name AND label
+    namespace=kube-system    pods in a namespace
+
+Clicking the ⊕ button on a label adds it to the filter. For labels already in the
+filter the button shows ⊖ instead, and clicking it removes that one term. The
+tooltip must be pinned (click the pod) before its buttons can be clicked.
+
+A trailing comma is ignored while you are still typing. Kubernetes label values
+cannot contain commas, so no escaping is needed.
+
+The search string is saved in the URL hash as the ``q`` parameter, so you can
+share filtered views via URL.
 
 Non-matching pods are either hidden or desaturated depending on the
 ``podfilter`` URL option (see :doc:`ui-options`).
@@ -149,10 +161,12 @@ The selection is persisted in the browser's Local Storage.
 Node Search
 -----------
 
-The ``Filter nodes…`` field in the NODES group of the top bar. Click it (or
-``Tab`` to it) and type to filter nodes by name or by label (``key=value``
-syntax). The search string is saved in the URL hash as the ``nodefilter``
-parameter.
+The ``Filter nodes…`` field in the NODES group of the top bar. It accepts exactly
+the same comma-separated syntax as the pod search, matching node names and node
+labels (``namespace=`` matches no node, since nodes have no namespace). The node
+tooltip has the same ⊕ / ⊖ label buttons.
+
+The search string is saved in the URL hash as the ``nodefilter`` parameter.
 
 
 Animation Toggle

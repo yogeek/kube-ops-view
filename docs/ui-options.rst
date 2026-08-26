@@ -13,8 +13,10 @@ URL Parameters
 ==============
 
 ``q``
-    Pod filter search string. Supports name substrings, label matches
-    (``app=web``), and namespace filters (``namespace=default``).
+    Pod filter. A comma-separated list of criteria, all of which must match:
+    a bare word is a case-insensitive name substring, ``key=value`` is a label,
+    and ``namespace=value`` is a namespace. Example:
+    ``#q=app%3Dapi%2Cenv%3Dprod``.
     Updated automatically when you type in the search field.
 
 ``clusters``
@@ -47,8 +49,8 @@ URL Parameters
     WebGL.
 
 ``nodefilter``
-    Node name/label filter string. Filters nodes by name substring or
-    label match (``key=value``). URL-encoded.
+    Node filter. Same syntax as ``q``, matching node names and node labels.
+    URL-encoded.
 
 
 Persistent Settings

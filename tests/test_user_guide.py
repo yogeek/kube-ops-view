@@ -94,19 +94,35 @@ def test_user_guide_documents_keyboard_shortcuts():
 
 
 def test_user_guide_documents_search_modes():
-    """All search/filter modes in app.js must appear in the user guide."""
-    app_js = _read_js("app.js")
+    """All search/filter modes in the code must appear in the user guide."""
+    # The three term kinds live in filterquery.js, which is the single definition of
+    # what a filter string means (they used to be nameMatches/labelMatches/
+    # namespaceMatches methods on App).
+    filter_query = _read_js("filterquery.js")
     guide = _read(os.path.join(DOCS_DIR, "user-guide.rst"))
 
     # Verify the three filter modes exist in code
-    assert "namespaceMatches" in app_js
-    assert "labelMatches" in app_js
-    assert "nameMatches" in app_js
+    assert "'namespace'" in filter_query
+    assert "'label'" in filter_query
+    assert "'name'" in filter_query
 
     # Verify they are documented
     assert "namespace=" in guide
-    assert "Label" in guide
-    assert "Name" in guide
+    assert "label" in guide
+    assert "name" in guide
+
+
+def test_user_guide_documents_multi_criteria_filtering():
+    """Comma-separated AND semantics must be documented, since it is not obvious."""
+    filter_query = _read_js("filterquery.js")
+    guide = _read(os.path.join(DOCS_DIR, "user-guide.rst"))
+
+    # terms are comma separated and combined with AND
+    assert "split(',')" in filter_query
+    assert "every(" in filter_query
+
+    assert "app=api,env=prod" in guide
+    assert "all" in guide.lower()
 
 
 def test_user_guide_documents_pod_colors():
