@@ -1,6 +1,7 @@
 const PIXI = require('pixi.js')
 import App from './app.js'
 import {FACTORS, getBarColor, podResource, parseResource} from './utils.js'
+import {hasTerm, toggleTerm} from './filterquery.js'
 import {BRIGHTNESS_FILTER} from './filters.js'
 
 const ALL_PODS = {}
@@ -329,10 +330,13 @@ export class Pod extends PIXI.Graphics {
             podBox.filters = (podBox.filters || []).filter(x => x != BRIGHTNESS_FILTER).concat([BRIGHTNESS_FILTER])
             App.current.requestRender()
             // Set label filter callback so ⊕ buttons add to pod filter
-            this.tooltip.setLabelFilterFn && this.tooltip.setLabelFilterFn((labelStr) => {
-                App.current.filterString = labelStr
-                App.current.filter()
-                if (App.current._topBar) App.current._topBar.updatePodSearch(labelStr)
+            this.tooltip.setLabelFilter && this.tooltip.setLabelFilter({
+                onToggle: (labelStr) => {
+                    App.current.filterString = toggleTerm(App.current.filterString, labelStr)
+                    // filter() already syncs the search input via TopBar.updatePodSearch
+                    App.current.filter()
+                },
+                isActive: (labelStr) => hasTerm(App.current.filterString, labelStr)
             })
             let s = this.pod.name
             s += '\nNamespace : ' + this.pod.namespace

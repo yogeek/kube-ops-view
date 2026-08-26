@@ -779,6 +779,13 @@ html, body {
   opacity: 1;
 }
 
+/* A label already present in the filter: the button removes it (shown as ⊖). */
+.tt-filter-btn.active {
+  opacity: 1;
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
 .tt-filter-btn:hover {
   color: var(--accent);
   border-color: var(--border-accent);

@@ -18,7 +18,7 @@ export default class TooltipHTML {
         this._mouseY = 0
         this._useMousePos = false
         this._pinned = false
-        this._labelFilterFn = null
+        this._labelFilter = null
         this._hideTimer = null
         this._posFrame = null
 
@@ -87,13 +87,14 @@ export default class TooltipHTML {
     }
 
     /**
-     * Set the label filter callback. Called by pod.js/node.js on each mouseover
-     * so the ⊕ buttons know which filter to update.
-     * @param {function(string): void} fn  Receives a "key=value" label string
+     * Wire the label filter buttons. Called by pod.js/node.js on each mouseover.
+     * @param {{onToggle: function(string): void, isActive: function(string): boolean}} handlers
+     *        onToggle receives a "key=value" term; isActive reports whether it is
+     *        currently part of the filter, so the button can render its state.
      */
-    setLabelFilterFn(fn) {
+    setLabelFilter(handlers) {
         if (this._pinned) return
-        this._labelFilterFn = fn
+        this._labelFilter = handlers
     }
 
     /** Pin the tooltip at its current screen position (called on click). */
@@ -255,11 +256,13 @@ export default class TooltipHTML {
     }
 
     _makeLabelRow(labelDisplay) {
-        // labelDisplay is "key: value" — convert to filter string "key=value"
-        const sepIdx = labelDisplay.indexOf(': ')
-        const filterStr = sepIdx > 0
-            ? labelDisplay.substring(0, sepIdx) + '=' + labelDisplay.substring(sepIdx + 2)
-            : labelDisplay
+        // labelDisplay is "key: value", or "key:" when the label has an empty value
+        // (e.g. node-role.kubernetes.io/control-plane). Splitting on ': ' missed that
+        // second form and produced a bogus term, so split on the first ':' instead.
+        const sepIdx = labelDisplay.indexOf(':')
+        const key = (sepIdx >= 0 ? labelDisplay.substring(0, sepIdx) : labelDisplay).trim()
+        const value = sepIdx >= 0 ? labelDisplay.substring(sepIdx + 1).trim() : ''
+        const filterStr = key + '=' + value
 
         const row = document.createElement('div')
         row.className = 'tt-label-row'
@@ -269,14 +272,24 @@ export default class TooltipHTML {
         text.textContent = labelDisplay
         row.appendChild(text)
 
-        if (this._labelFilterFn) {
+        if (this._labelFilter && this._labelFilter.onToggle) {
             const btn = document.createElement('button')
             btn.className = 'tt-filter-btn'
-            btn.title = 'Filter by ' + filterStr
-            btn.textContent = '⊕'
+
+            const applyState = () => {
+                const active = Boolean(this._labelFilter.isActive && this._labelFilter.isActive(filterStr))
+                btn.classList.toggle('active', active)
+                btn.setAttribute('aria-pressed', String(active))
+                btn.textContent = active ? '⊖' : '⊕'
+                btn.title = (active ? 'Remove from filter: ' : 'Add to filter: ') + filterStr
+            }
+            applyState()
+
             btn.addEventListener('click', (e) => {
                 e.stopPropagation()
-                this._labelFilterFn(filterStr)
+                this._labelFilter.onToggle(filterStr)
+                // the tooltip is not rebuilt on click, so refresh the button in place
+                applyState()
             })
             row.appendChild(btn)
         }

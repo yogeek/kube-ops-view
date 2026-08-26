@@ -1,6 +1,7 @@
 import {Pod} from './pod.js'
 import Bars from './bars.js'
 import {parseResource} from './utils.js'
+import {hasTerm, toggleTerm} from './filterquery.js'
 import App from './app'
 const PIXI = require('pixi.js')
 
@@ -213,10 +214,13 @@ export class Node extends PIXI.Graphics {
         topHandle.interactive = true
         topHandle.on('mouseover', function () {
             // Set label filter callback so ⊕ buttons add to node filter
-            nodeBox.tooltip.setLabelFilterFn && nodeBox.tooltip.setLabelFilterFn((labelStr) => {
-                App.current.nodeFilterString = labelStr
-                App.current.applyNodeFilter()
-                if (App.current._topBar) App.current._topBar.updateNodeSearch(labelStr)
+            nodeBox.tooltip.setLabelFilter && nodeBox.tooltip.setLabelFilter({
+                onToggle: (labelStr) => {
+                    App.current.nodeFilterString = toggleTerm(App.current.nodeFilterString, labelStr)
+                    // applyNodeFilter() already syncs the input via TopBar.updateNodeSearch
+                    App.current.applyNodeFilter()
+                },
+                isActive: (labelStr) => hasTerm(App.current.nodeFilterString, labelStr)
             })
             let s = nodeBox.node.name
             const labels = nodeBox.node.labels || {}
