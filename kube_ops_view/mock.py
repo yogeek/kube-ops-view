@@ -22,7 +22,19 @@ def generate_mock_pod(index: int, i: int, j: int):
         "sheriff-truman",
     ]
     labels = {"env": ["prod", "dev"], "owner": ["x-wing", "iris"]}
-    pod_phases = ["Pending", "Running", "Running", "Failed"]
+    # Mostly-healthy distribution, like a real cluster. NOTE: Pending and Failed pods
+    # each run a per-frame canvas animation (pulsate / crash tint), so an unrealistic
+    # share of them turns mock mode into a needless CPU burner during development.
+    pod_phases = [
+        "Running",
+        "Running",
+        "Running",
+        "Running",
+        "Running",
+        "Running",
+        "Pending",
+        "Failed",
+    ]
 
     pod_labels = {}
     for li, k in enumerate(labels):
@@ -81,6 +93,14 @@ def generate_mock_pod(index: int, i: int, j: int):
         "phase": phase,
         "containers": containers,
     }
+    # Pending pods are not scheduled yet and legitimately have no start time; all
+    # others get a deterministic one so the UI's age/sort features have real data
+    # to work with in mock mode.
+    if phase != "Pending":
+        age_seconds = hash_int((index + 1) * (i + 1) * (j + 1) + 7) % (14 * 24 * 3600)
+        pod["startTime"] = time.strftime(
+            "%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - age_seconds)
+        )
     if phase == "Running" and j % 17 == 0:
         pod["deleted"] = 123
 
@@ -95,13 +115,30 @@ def query_mock_cluster(cluster):
         # add/remove the second to last node every 13 seconds
         if i == 8 and int(time.time() / 13) % 2 == 0:
             continue
-        labels = {}
+        zones = ["eu-central-1a", "eu-central-1b", "eu-central-1c"]
+        instance_types = ["m5.xlarge", "m5.2xlarge", "c5.xlarge", "r5.large"]
+        envs = ["prod", "staging", "prod", "prod"]  # weighted toward prod
+        teams = ["platform", "backend", "frontend", "data"]
+        node_name_host = f"ip-10-0-{index}-{i}.eu-central-1.compute.internal"
+
+        labels = {
+            "kubernetes.io/hostname": node_name_host,
+            "kubernetes.io/os": "linux",
+            "kubernetes.io/arch": "amd64",
+            "topology.kubernetes.io/zone": zones[i % len(zones)],
+            "topology.kubernetes.io/region": "eu-central-1",
+            "node.kubernetes.io/instance-type": instance_types[(index + i) % len(instance_types)],
+            "env": envs[(index + i) % len(envs)],
+            "team": teams[i % len(teams)],
+        }
         # only the first two clusters have master nodes
         if i < 2 and index < 2:
             if index == 0:
                 labels["kubernetes.io/role"] = "master"
+                labels["node-role.kubernetes.io/control-plane"] = ""
             elif index == 1:
                 labels["node-role.kubernetes.io/master"] = ""
+                labels["node-role.kubernetes.io/control-plane"] = ""
             else:
                 labels["master"] = "true"
         pods = {}
@@ -150,6 +187,12 @@ def query_mock_cluster(cluster):
         }
         nodes[node["name"]] = node
     pod = generate_mock_pod(index, 11, index)
+    # Unassigned pods have no node — they cannot be Running or Failed, only Pending
+    pod["phase"] = "Pending"
+    for container in pod["containers"]:
+        container["ready"] = False
+        container["state"] = {"waiting": {"reason": "Unschedulable"}}
+        container.pop("restartCount", None)
     unassigned_pods = {"{}/{}".format(pod["namespace"], pod["name"]): pod}
     return {
         "id": "mock-cluster-{}".format(index),

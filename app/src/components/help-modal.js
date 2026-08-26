@@ -7,6 +7,7 @@ export default class HelpModal {
         this.app = app
         this._el = null
         this._visible = false
+        this._previouslyFocused = null
     }
 
     create() {
@@ -65,7 +66,11 @@ export default class HelpModal {
                     </tr>
                     <tr>
                         <td class="help-key"><kbd>Tab</kbd></td>
-                        <td class="help-desc">Switch between pod / node search</td>
+                        <td class="help-desc">Move between controls</td>
+                    </tr>
+                    <tr>
+                        <td class="help-key"><kbd>/</kbd></td>
+                        <td class="help-desc">Jump to the pod search box</td>
                     </tr>
                     <tr>
                         <td class="help-key"><kbd>Backspace</kbd></td>
@@ -81,12 +86,12 @@ export default class HelpModal {
                         <td class="help-desc">Toggle cluster visibility</td>
                     </tr>
                     <tr>
-                        <td class="help-key">Click pod</td>
-                        <td class="help-desc">Open pod details in new tab</td>
+                        <td class="help-key">Click pod / node name</td>
+                        <td class="help-desc">Pin the tooltip (then click 🔗 inside to open details)</td>
                     </tr>
                     <tr>
-                        <td class="help-key">Click node name</td>
-                        <td class="help-desc">Open node details in new tab</td>
+                        <td class="help-key">Click ⊕ on a label</td>
+                        <td class="help-desc">Filter by that label</td>
                     </tr>
                     <tr>
                         <td class="help-key">Hover pod</td>
@@ -123,13 +128,48 @@ export default class HelpModal {
         if (backdrop) {
             backdrop.addEventListener('click', () => this.hide())
         }
+
+        // Keep Tab inside the dialog while it is open (aria-modal="true" tells assistive
+        // tech to ignore the rest of the page, so focus must not escape to it).
+        this._el.addEventListener('keydown', (e) => {
+            if (e.key !== 'Tab' || !this._visible) return
+            const focusable = this._focusable()
+            if (!focusable.length) return
+            const first = focusable[0]
+            const last = focusable[focusable.length - 1]
+            if (e.shiftKey && document.activeElement === first) {
+                e.preventDefault()
+                last.focus()
+            } else if (!e.shiftKey && document.activeElement === last) {
+                e.preventDefault()
+                first.focus()
+            }
+        })
+    }
+
+    _focusable() {
+        if (!this._el) return []
+        return Array.from(this._el.querySelectorAll(
+            'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+        )).filter(el => el.offsetParent !== null)
     }
 
     show() {
         this._visible = true
-        if (this._el) {
-            this._el.classList.add('visible')
-            this._el.setAttribute('aria-hidden', 'false')
+        if (!this._el) return
+        // Remember where focus came from so it can be restored on close.
+        this._previouslyFocused = document.activeElement
+        this._el.classList.add('visible')
+        this._el.setAttribute('aria-hidden', 'false')
+        // Move focus into the dialog, otherwise screen-reader users are told a modal
+        // opened but are left with nothing reachable.
+        const focusable = this._focusable()
+        const target = focusable[0] || this._el.querySelector('.help-modal-content')
+        if (target) {
+            if (target.classList && target.classList.contains('help-modal-content')) {
+                target.setAttribute('tabindex', '-1')
+            }
+            target.focus()
         }
     }
 
@@ -139,6 +179,11 @@ export default class HelpModal {
             this._el.classList.remove('visible')
             this._el.setAttribute('aria-hidden', 'true')
         }
+        // Restore focus to whatever opened the dialog.
+        if (this._previouslyFocused && typeof this._previouslyFocused.focus === 'function') {
+            this._previouslyFocused.focus()
+        }
+        this._previouslyFocused = null
     }
 
     toggle() {

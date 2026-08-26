@@ -21,50 +21,60 @@ export default class Bars extends PIXI.Graphics {
         bars.drawRect(5, heightOfNodeWoPaddingPx - barHeightPx, 15, barHeightPx)
         bars.endFill()
 
-        // CPU
-        const cpuHeight = barHeightPx / bars.resources.cpu.capacity
         bars.interactive = true
-        bars.lineStyle(0, 0xaaffaa, 1)
-        bars.beginFill(getBarColor(bars.resources.cpu.requested, bars.resources.cpu.capacity - bars.resources.cpu.reserved), 1)
-        bars.drawRect(5, heightOfNodeWoPaddingPx - (bars.resources.cpu.requested + bars.resources.cpu.reserved) * cpuHeight, 2.5, (bars.resources.cpu.requested + bars.resources.cpu.reserved) * cpuHeight)
-        bars.beginFill(getBarColor(bars.resources.cpu.used, bars.resources.cpu.capacity), 1)
-        bars.drawRect(7.5, heightOfNodeWoPaddingPx - bars.resources.cpu.used * cpuHeight, 2.5, bars.resources.cpu.used * cpuHeight)
-        bars.endFill()
-        bars.lineStyle(1, App.current.theme.primaryColor, 1)
-        bars.drawRect(5, heightOfNodeWoPaddingPx - bars.resources.cpu.reserved * cpuHeight, 5, bars.resources.cpu.reserved * cpuHeight)
 
-        // Memory
-        const scale = bars.resources.memory.capacity / barHeightPx
-        bars.lineStyle(0, 0xaaffaa, 1)
-        bars.beginFill(getBarColor(bars.resources.memory.requested, bars.resources.memory.capacity - bars.resources.memory.reserved), 1)
-        bars.drawRect(14, heightOfNodeWoPaddingPx - (bars.resources.memory.requested + bars.resources.memory.reserved) / scale, 2.5, (bars.resources.memory.requested + bars.resources.memory.reserved) / scale)
-        bars.beginFill(getBarColor(bars.resources.memory.used, bars.resources.memory.capacity), 1)
-        bars.drawRect(16.5, heightOfNodeWoPaddingPx - bars.resources.memory.used / scale, 2.5, bars.resources.memory.used / scale)
-        bars.endFill()
-        bars.lineStyle(1, App.current.theme.primaryColor, 1)
-        bars.drawRect(14, heightOfNodeWoPaddingPx - bars.resources.memory.reserved / scale, 5, bars.resources.memory.reserved / scale)
+        // A node with no reported cpu/memory capacity (NotReady, or never registered)
+        // would otherwise feed Infinity/NaN geometry into every draw call below.
+        const cpuCapacity = bars.resources.cpu.capacity
+        const memCapacity = bars.resources.memory.capacity
+        const hasCapacity = cpuCapacity > 0 && memCapacity > 0
 
-        bars.lineStyle(1, App.current.theme.primaryColor, 1)
-        for (var i = 0; i < bars.resources.cpu.capacity; i++) {
-            bars.drawRect(5, heightOfNodeWoPaddingPx - (i + 1) * cpuHeight, 5, cpuHeight)
+        if (hasCapacity) {
+            // CPU
+            const cpuHeight = barHeightPx / cpuCapacity
+            bars.lineStyle(0, 0xaaffaa, 1)
+            bars.beginFill(getBarColor(bars.resources.cpu.requested, cpuCapacity - bars.resources.cpu.reserved), 1)
+            bars.drawRect(5, heightOfNodeWoPaddingPx - (bars.resources.cpu.requested + bars.resources.cpu.reserved) * cpuHeight, 2.5, (bars.resources.cpu.requested + bars.resources.cpu.reserved) * cpuHeight)
+            bars.beginFill(getBarColor(bars.resources.cpu.used, cpuCapacity), 1)
+            bars.drawRect(7.5, heightOfNodeWoPaddingPx - bars.resources.cpu.used * cpuHeight, 2.5, bars.resources.cpu.used * cpuHeight)
+            bars.endFill()
+            bars.lineStyle(1, App.current.theme.primaryColor, 1)
+            bars.drawRect(5, heightOfNodeWoPaddingPx - bars.resources.cpu.reserved * cpuHeight, 5, bars.resources.cpu.reserved * cpuHeight)
+
+            // Memory
+            const scale = memCapacity / barHeightPx
+            bars.lineStyle(0, 0xaaffaa, 1)
+            bars.beginFill(getBarColor(bars.resources.memory.requested, memCapacity - bars.resources.memory.reserved), 1)
+            bars.drawRect(14, heightOfNodeWoPaddingPx - (bars.resources.memory.requested + bars.resources.memory.reserved) / scale, 2.5, (bars.resources.memory.requested + bars.resources.memory.reserved) / scale)
+            bars.beginFill(getBarColor(bars.resources.memory.used, memCapacity), 1)
+            bars.drawRect(16.5, heightOfNodeWoPaddingPx - bars.resources.memory.used / scale, 2.5, bars.resources.memory.used / scale)
+            bars.endFill()
+            bars.lineStyle(1, App.current.theme.primaryColor, 1)
+            bars.drawRect(14, heightOfNodeWoPaddingPx - bars.resources.memory.reserved / scale, 5, bars.resources.memory.reserved / scale)
+
+            bars.lineStyle(1, App.current.theme.primaryColor, 1)
+            // one tick per core gets unreadable (and expensive) on large nodes
+            if (cpuCapacity <= 32) {
+                for (var i = 0; i < cpuCapacity; i++) {
+                    bars.drawRect(5, heightOfNodeWoPaddingPx - (i + 1) * cpuHeight, 5, cpuHeight)
+                }
+            }
+
+            bars.drawRect(14, heightOfNodeWoPaddingPx - memCapacity / scale, 5, memCapacity / scale)
+
+            // Draw threshold lines at 50%, 80%, and 100% capacity
+            bars.lineStyle(1, 0xffffff, 0.3)
+            const thresholds = [0.5, 0.8, 1.0]
+            thresholds.forEach(threshold => {
+                const cpuLineY = heightOfNodeWoPaddingPx - (cpuCapacity * threshold * cpuHeight)
+                bars.moveTo(5, cpuLineY)
+                bars.lineTo(10, cpuLineY)
+
+                const memLineY = heightOfNodeWoPaddingPx - (memCapacity * threshold / scale)
+                bars.moveTo(14, memLineY)
+                bars.lineTo(19, memLineY)
+            })
         }
-
-        bars.drawRect(14, heightOfNodeWoPaddingPx - bars.resources.memory.capacity / scale, 5, bars.resources.memory.capacity / scale)
-
-        // Draw threshold lines at 50%, 80%, and 100% capacity
-        bars.lineStyle(1, 0xffffff, 0.3)
-
-        // CPU threshold lines
-        const thresholds = [0.5, 0.8, 1.0]
-        thresholds.forEach(threshold => {
-            const cpuLineY = heightOfNodeWoPaddingPx - (bars.resources.cpu.capacity * threshold * cpuHeight)
-            bars.moveTo(5, cpuLineY)
-            bars.lineTo(10, cpuLineY)
-
-            const memLineY = heightOfNodeWoPaddingPx - (bars.resources.memory.capacity * threshold / scale)
-            bars.moveTo(14, memLineY)
-            bars.lineTo(19, memLineY)
-        })
 
         // Add text labels for CPU and Memory bars
         const labelStyle = {fontFamily: 'ShareTechMono', fontSize: 7, fill: App.current.theme.primaryColor}
@@ -79,15 +89,9 @@ export default class Bars extends PIXI.Graphics {
         memLabel.y = heightOfNodeWoPaddingPx + 2
         bars.addChild(memLabel)
 
-        // Pod count text with warning color if exceeds 80% capacity
-        const podCapacity = bars.resources.pods.capacity
-        const podsUsed = bars.resources.pods.used
-        const podUsageRatio = podsUsed / podCapacity
-        const podTextColor = podUsageRatio > 0.8 ? 0xcc4400 : 0x000000
-        const podsText = new PIXI.Text(podsUsed + '/' + podCapacity, {fontFamily: 'ShareTechMono', fontSize: 8, fill: podTextColor})
-        podsText.x = 25
-        podsText.y = heightOfNodeWoPaddingPx - 35
-        bars.addChild(podsText)
+        // NOTE: the pod count is rendered once, as the badge in the node's top handle
+        // (see node.js). It used to be drawn a second time here with a different scope
+        // (kube-system included vs excluded), which showed two contradicting numbers.
 
         bars.on('mouseover', function () {
             let s = 'CPU: \n'
@@ -110,11 +114,14 @@ export default class Bars extends PIXI.Graphics {
             s += '\t\t Used      : ' + podsUsed + '\n'
 
             bars.tooltip.setText(s)
-            bars.tooltip.position = bars.toGlobal(new PIXI.Point(22, 16))
+            bars.tooltip.showAtCursor()
             bars.tooltip.visible = true
         })
         bars.on('mouseout', function () {
-            bars.tooltip.visible = false
+            bars.tooltip.onSourceMouseLeave ? bars.tooltip.onSourceMouseLeave() : (bars.tooltip.visible = false)
+        })
+        bars.on('click', function () {
+            bars.tooltip.pin()
         })
 
         return bars

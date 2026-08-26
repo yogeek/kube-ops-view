@@ -38,7 +38,8 @@ URL Parameters
 ``podfilter``
     Controls how non-matching pods are displayed when a search filter is
     active. ``hide`` (default) makes them invisible. Any other value
-    desaturates them instead.
+    desaturates them instead. When present, this parameter takes precedence
+    over the preference stored in Local Storage by the HIDE/GREY button.
 
 ``renderer``
     Force a specific PIXI.js renderer. ``auto`` (default) picks the best
@@ -57,6 +58,7 @@ The following selections are stored in the browser's Local Storage and
 restored on next visit:
 
 * **Pod sort** (``sorterFn``) -- current pod sorting option
+* **Node sort** (``nodeSorterFn``) -- current node sorting option (name, pods descending, pods ascending)
 * **Theme** (``theme``) -- selected color theme
 * **Status filter** (``statusFilterFn``) -- pod status filter
 * **Node filter** (``nodeFilterFn``) -- node visibility filter

@@ -1,22 +1,29 @@
 const PIXI = require('pixi.js')
 import App from './app.js'
-import {FACTORS, getBarColor, podResource} from './utils.js'
+import {FACTORS, getBarColor, podResource, parseResource} from './utils.js'
 import {BRIGHTNESS_FILTER} from './filters.js'
 
 const ALL_PODS = {}
 
+/**
+ * Kubernetes QoS class.
+ *  - Guaranteed: every container sets cpu+memory requests AND limits, and requests == limits
+ *  - BestEffort: no container sets any request or limit
+ *  - Burstable:  anything else
+ */
 const getQoSClass = (containers) => {
-    if (containers.length === 0) {
+    if (!containers || containers.length === 0) {
         return 'BestEffort'
     }
 
+    const count = (obj) => (obj && typeof obj === 'object') ? Object.keys(obj).length : 0
+
     let hasAnyRequestOrLimit = false
     for (const container of containers) {
-        if (container.resources) {
-            if (container.resources.requests || container.resources.limits) {
-                hasAnyRequestOrLimit = true
-                break
-            }
+        if (container.resources &&
+            (count(container.resources.requests) > 0 || count(container.resources.limits) > 0)) {
+            hasAnyRequestOrLimit = true
+            break
         }
     }
 
@@ -24,7 +31,6 @@ const getQoSClass = (containers) => {
         return 'BestEffort'
     }
 
-    // Check if all containers have both cpu and memory limits AND requests
     for (const container of containers) {
         if (!container.resources) {
             return 'Burstable'
@@ -32,6 +38,12 @@ const getQoSClass = (containers) => {
         const requests = container.resources.requests || {}
         const limits = container.resources.limits || {}
         if (!requests.cpu || !requests.memory || !limits.cpu || !limits.memory) {
+            return 'Burstable'
+        }
+        // Guaranteed additionally requires requests to EQUAL limits — comparing the
+        // parsed values so that e.g. "1" and "1000m" compare equal.
+        if (parseResource(requests.cpu) !== parseResource(limits.cpu) ||
+            parseResource(requests.memory) !== parseResource(limits.memory)) {
             return 'Burstable'
         }
     }
@@ -43,8 +55,9 @@ const showNotReady = (pod) => {
     if (pod.phase == 'Succeeded') {
         return false
     }
-    for (let index = 0; index < pod.containers.length; index++) {
-        if (!pod.containers[index].ready) {
+    const containers = pod.containers || []
+    for (let index = 0; index < containers.length; index++) {
+        if (!containers[index].ready) {
             return true
         }
     }
@@ -64,13 +77,17 @@ const showNonKubeSystem = (pod) => {
     return pod.namespace !== 'kube-system'
 }
 
+// Only genuinely broken pods. NOTE: 'Pending' is deliberately excluded — a pod that is
+// merely being scheduled is not a failure, and including it made this filter match
+// almost everything on a busy cluster.
 const showFailed = (pod) => {
-    return pod.phase !== 'Running' && pod.phase !== 'Succeeded'
+    return pod.phase === 'Failed' || pod.phase === 'Unknown'
 }
 
 const showWithRestarts = (pod) => {
-    for (let index = 0; index < pod.containers.length; index++) {
-        if (pod.containers[index].restartCount > 0) {
+    const containers = pod.containers || []
+    for (let index = 0; index < containers.length; index++) {
+        if (containers[index].restartCount > 0) {
             return true
         }
     }
@@ -104,16 +121,15 @@ const sortByName = (a, b) => {
     return (a.name || '').localeCompare(b.name || '')
 }
 
-const sortByAge = (a, b) => {
-    const dateA = new Date(a.startTime)
-    const dateB = new Date(b.startTime)
-    if (dateA.getTime() < dateB.getTime()) {
-        return -1
-    } else if (dateA.getTime() === dateB.getTime())
-        return 0
-    else
-        return 1
+// startTime may be missing ("" from the API, or absent in mock data). Date.parse then
+// yields NaN, which makes a naive comparator non-antisymmetric and lets V8's sort
+// produce an arbitrary order (pods visibly shuffling between updates).
+const podStartMillis = (pod) => {
+    const t = Date.parse(pod && pod.startTime)
+    return Number.isNaN(t) ? 0 : t
 }
+
+const sortByAge = (a, b) => podStartMillis(a) - podStartMillis(b)
 
 const sortByMemory = (a, b) => {
     const aMem = podResource('memory')(a.containers, 'usage')
@@ -128,15 +144,29 @@ const sortByCPU = (a, b) => {
 }
 
 const sortByStatus = (a, b) => {
-    return (a.phase).localeCompare(b.phase)
+    // phase may be null (the API uses .get("phase")) — localeCompare would throw
+    return (a.phase || '').localeCompare(b.phase || '')
 }
 
 const formatAge = (startTime) => {
-    const seconds = Math.floor((Date.now() - new Date(startTime).getTime()) / 1000)
+    if (!startTime) {
+        return 'unknown'
+    }
+    const startMillis = Date.parse(startTime)
+    if (Number.isNaN(startMillis)) {
+        return 'unknown'
+    }
+    const seconds = Math.max(0, Math.floor((Date.now() - startMillis) / 1000))
     const days = Math.floor(seconds / 86400)
     const hours = Math.floor((seconds % 86400) / 3600)
     const minutes = Math.floor((seconds % 3600) / 60)
-    return days + 'd ' + hours + 'h ' + minutes + 'm'
+    if (days > 0) {
+        return days + 'd ' + hours + 'h'
+    }
+    if (hours > 0) {
+        return hours + 'h ' + minutes + 'm'
+    }
+    return minutes + 'm'
 }
 
 
@@ -181,10 +211,12 @@ export class Pod extends PIXI.Graphics {
             PIXI.ticker.shared.remove(this.tick, this)
         }
         PIXI.ticker.shared.remove(this.animateMove, this)
-        super.destroy()
+        // PIXI v4 does not destroy children by default — the `cross` Graphics added for
+        // deleted pods would otherwise leak.
+        super.destroy({children: true})
     }
 
-    animateMove(time) {
+    animateMove(_time) {
         const deltaX = this._targetPosition.x - this.position.x
         const deltaY = this._targetPosition.y - this.position.y
         if (Math.abs(deltaX) < 0.5 && Math.abs(deltaY) < 0.5) {
@@ -194,6 +226,7 @@ export class Pod extends PIXI.Graphics {
             this.position.x += deltaX * 0.15
             this.position.y += deltaY * 0.15
         }
+        App.current.requestRender()
     }
 
     movePodTo(targetPosition) {
@@ -248,16 +281,25 @@ export class Pod extends PIXI.Graphics {
     pulsate(_time) {
         const v = Math.sin((PIXI.ticker.shared.lastTime % 1000) / 1000. * Math.PI)
         this.alpha = v * this._progress
+        App.current.requestRender()
     }
 
     crashing(_time) {
         const v = Math.sin((PIXI.ticker.shared.lastTime % 1000) / 1000. * Math.PI)
-        this.tint = PIXI.utils.rgb2hex([1, v, v])
+        // Pulse from white towards the theme's error colour rather than a hardcoded red,
+        // so the animation stays visible on greyscale/high-contrast themes.
+        const target = App.current.theme.statusError
+        const r = ((target >> 16) & 0xff) / 255
+        const g = ((target >> 8) & 0xff) / 255
+        const b = (target & 0xff) / 255
+        this.tint = PIXI.utils.rgb2hex([1 - (1 - r) * v, 1 - (1 - g) * v, 1 - (1 - b) * v])
+        App.current.requestRender()
     }
 
     terminating(_time) {
         const v = Math.sin(((1000 + PIXI.ticker.shared.lastTime) % 1000) / 1000. * Math.PI)
         this.cross.alpha = v
+        App.current.requestRender()
     }
 
     draw() {
@@ -284,33 +326,48 @@ export class Pod extends PIXI.Graphics {
         const qosClass = getQoSClass(this.pod.containers)
         podBox.interactive = true
         podBox.on('mouseover', function () {
-            podBox.filters = podBox.filters.filter(x => x != BRIGHTNESS_FILTER).concat([BRIGHTNESS_FILTER])
+            podBox.filters = (podBox.filters || []).filter(x => x != BRIGHTNESS_FILTER).concat([BRIGHTNESS_FILTER])
+            App.current.requestRender()
+            // Set label filter callback so ⊕ buttons add to pod filter
+            this.tooltip.setLabelFilterFn && this.tooltip.setLabelFilterFn((labelStr) => {
+                App.current.filterString = labelStr
+                App.current.filter()
+                if (App.current._topBar) App.current._topBar.updatePodSearch(labelStr)
+            })
             let s = this.pod.name
             s += '\nNamespace : ' + this.pod.namespace
-            s += '\nStatus    : ' + this.pod.phase + ' (' + ready + '/' + this.pod.containers.length + ' ready)'
-            s += '\nStart Time: ' + this.pod.startTime
-            const ageString = formatAge(this.pod.startTime)
-            s += '\nAge       : ' + ageString
+            s += '\nStatus    : ' + (this.pod.phase || 'Unknown') + ' (' + ready + '/' + this.pod.containers.length + ' ready)'
+            if (this.pod.startTime) {
+                s += '\nStart Time: ' + this.pod.startTime
+            }
+            s += '\nAge       : ' + formatAge(this.pod.startTime)
             s += '\nQoS Class : ' + qosClass
-            s += '\nLabels    :'
-            for (var key of Object.keys(this.pod.labels).sort()) {
-                if (key !== 'pod-template-hash') {
+            const labelKeys = Object.keys(this.pod.labels || {}).sort().filter(k => k !== 'pod-template-hash')
+            if (labelKeys.length) {
+                s += '\nLabels    :'
+                for (const key of labelKeys) {
                     s += '\n  ' + key + ': ' + this.pod.labels[key]
                 }
             }
-            s += '\nContainers:'
-            for (const container of this.pod.containers) {
-                s += '\n  ' + container.name + ': '
-                if (container.state) {
-                    const key = Object.keys(container.state)[0]
-                    s += key
-                    if (container.state[key].reason) {
-                        // "CrashLoopBackOff"
-                        s += ': ' + container.state[key].reason
+            if (this.pod.containers.length) {
+                s += '\nContainers:'
+                for (const container of this.pod.containers) {
+                    s += '\n  ' + container.name + ': '
+                    let stateText = ''
+                    if (container.state) {
+                        const key = Object.keys(container.state)[0]
+                        if (key) {
+                            stateText = key
+                            if (container.state[key] && container.state[key].reason) {
+                                // "CrashLoopBackOff"
+                                stateText += ': ' + container.state[key].reason
+                            }
+                        }
                     }
-                }
-                if (container.restartCount) {
-                    s += ' (' + container.restartCount + ' restarts)'
+                    s += stateText || 'unknown'
+                    if (container.restartCount) {
+                        s += ' (' + container.restartCount + ' restarts)'
+                    }
                 }
             }
             s += '\nCPU:'
@@ -323,41 +380,49 @@ export class Pod extends PIXI.Graphics {
             s += '\n  Used:      ' + (resources.memory.used / FACTORS.Mi).toFixed(0) + ' MiB'
 
             this.tooltip.setText(s)
-            this.tooltip.position = this.toGlobal(new PIXI.Point(10, 10))
+            if (App.current.config.podLinkUrlTemplate !== null) {
+                const url = App.current.config.podLinkUrlTemplate
+                    .replace('{cluster}', encodeURIComponent(this.cluster.cluster.id))
+                    .replace('{namespace}', encodeURIComponent(this.pod.namespace))
+                    .replace('{name}', encodeURIComponent(this.pod.name))
+                this.tooltip.appendLink(url, 'Open pod')
+            }
+            this.tooltip.showAtCursor()
             this.tooltip.visible = true
         })
         podBox.on('mouseout', function () {
-            podBox.filters = podBox.filters.filter(x => x != BRIGHTNESS_FILTER)
-            this.tooltip.visible = false
+            podBox.filters = (podBox.filters || []).filter(x => x != BRIGHTNESS_FILTER)
+            App.current.requestRender()
+            this.tooltip.onSourceMouseLeave ? this.tooltip.onSourceMouseLeave() : (this.tooltip.visible = false)
         })
-        if (App.current.config.podLinkUrlTemplate !== null) {
-            podBox.buttonMode = true
-            podBox.on('click', function() {
-                window.open(App.current.config.podLinkUrlTemplate.replace('{cluster}', this.cluster.cluster.id).replace('{namespace}', this.pod.namespace).replace('{name}', this.pod.name), '_blank')
-            })
-        }
+        // Click pins the tooltip for reading/copy-paste
+        podBox.buttonMode = true
+        podBox.on('click', function() {
+            this.tooltip.pin()
+        })
         podBox.lineStyle(1, App.current.theme.primaryColor, 1)
         const w = 10 / this.pod.containers.length
         for (let i = 0; i < this.pod.containers.length; i++) {
             podBox.drawRoundedRect(i * w, 0, w, 10, 1)
         }
         let color
+        const theme = App.current.theme
         if (this.pod.phase == 'Succeeded') {
             // completed Job
-            color = 0x7799dd
+            color = theme.statusInfo
         } else if (this.pod.phase == 'Running' && allReady) {
-            color = 0x66cc88
+            color = theme.statusOk
         } else if (this.pod.phase == 'Running' && allRunning && !allReady) {
             // all containers running, but some not ready (readinessProbe)
             newTick = this.pulsate
-            color = 0x66cc88
+            color = theme.statusOk
         } else if (this.pod.phase == 'Pending') {
             newTick = this.pulsate
-            color = 0xf0c040
+            color = theme.statusWarn
         } else {
             // CrashLoopBackOff, ImagePullBackOff or other unknown state
             newTick = this.crashing
-            color = 0xe06060
+            color = theme.statusError
         }
         podBox.lineStyle(2, color, 1)
         podBox.beginFill(color, 0.2)
@@ -365,7 +430,7 @@ export class Pod extends PIXI.Graphics {
         if (this.pod.deleted) {
             if (!this.cross) {
                 const cross = new PIXI.Graphics()
-                cross.lineStyle(3, 0xff0000, 1)
+                cross.lineStyle(3, App.current.theme.statusError, 1)
                 cross.moveTo(0, 0)
                 cross.lineTo(10, 10)
                 cross.moveTo(10, 0)
@@ -382,7 +447,7 @@ export class Pod extends PIXI.Graphics {
         }
 
         if (restarts) {
-            this.lineStyle(2, 0xff9999, 1)
+            this.lineStyle(2, App.current.theme.statusWarn, 1)
             for (let i = 0; i < Math.min(restarts, 4); i++) {
                 this.moveTo(10, i * 3 - 1)
                 this.lineTo(10, i * 3 + 1)
@@ -390,9 +455,12 @@ export class Pod extends PIXI.Graphics {
         }
 
         if (newTick && newTick != this.tick) {
+            // remove the previous animation first, otherwise switching between e.g.
+            // pulsate and crashing leaves BOTH registered on the shared ticker
+            if (this.tick) {
+                PIXI.ticker.shared.remove(this.tick, this)
+            }
             this.tick = newTick
-            // important: only register new listener if it does not exist yet!
-            // (otherwise we leak listeners)
             PIXI.ticker.shared.add(this.tick, this)
         } else if (!newTick && this.tick) {
             PIXI.ticker.shared.remove(this.tick, this)

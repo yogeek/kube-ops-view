@@ -17,12 +17,17 @@ export default class StatusBar {
         this._el = document.getElementById('status-bar')
         if (!this._el) return
 
-        // Connection status indicator
+        // Connection status indicator. Only THIS part is announced: it changes on real
+        // state transitions. The relative timestamp below ticks every second and would
+        // otherwise make a screen reader read "Updated N seconds ago" forever.
         const connWrap = document.createElement('div')
         connWrap.className = 'status-indicator'
+        connWrap.setAttribute('role', 'status')
+        connWrap.setAttribute('aria-live', 'polite')
 
         this._dotEl = document.createElement('span')
         this._dotEl.className = 'status-dot'
+        this._dotEl.setAttribute('aria-hidden', 'true')
         connWrap.appendChild(this._dotEl)
 
         this._labelEl = document.createElement('span')
@@ -33,6 +38,7 @@ export default class StatusBar {
 
         const sep1 = document.createElement('div')
         sep1.className = 'status-sep'
+        sep1.setAttribute('aria-hidden', 'true')
         this._el.appendChild(sep1)
 
         // Cluster count
@@ -43,16 +49,39 @@ export default class StatusBar {
 
         const sep2 = document.createElement('div')
         sep2.className = 'status-sep'
+        sep2.setAttribute('aria-hidden', 'true')
         this._el.appendChild(sep2)
 
-        // Last update timestamp
+        // Last update timestamp — visual only, never announced.
         this._lastUpdateEl = document.createElement('span')
         this._lastUpdateEl.className = 'status-last-update'
+        this._lastUpdateEl.setAttribute('aria-hidden', 'true')
         this._lastUpdateEl.textContent = '–'
         this._el.appendChild(this._lastUpdateEl)
 
-        // Update the "last update" display every second
+        // Update the "last update" display every second, but pause while the tab is
+        // hidden (this runs forever on an unattended dashboard).
+        this._startTimer()
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) {
+                this._stopTimer()
+            } else {
+                this._updateLastUpdateDisplay()
+                this._startTimer()
+            }
+        })
+    }
+
+    _startTimer() {
+        if (this._intervalId) return
         this._intervalId = setInterval(() => this._updateLastUpdateDisplay(), 1000)
+    }
+
+    _stopTimer() {
+        if (this._intervalId) {
+            clearInterval(this._intervalId)
+            this._intervalId = null
+        }
     }
 
     setConnected() {
@@ -101,9 +130,6 @@ export default class StatusBar {
     }
 
     destroy() {
-        if (this._intervalId) {
-            clearInterval(this._intervalId)
-            this._intervalId = null
-        }
+        this._stopTimer()
     }
 }

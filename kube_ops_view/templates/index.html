@@ -5,24 +5,40 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <title>Kubernetes Operational View</title>
         <link rel="shortcut icon" href="{{ route_prefix }}static/favicon.ico">
-        <!-- Google Fonts — DM Sans (UI) + JetBrains Mono (data/code) -->
-        <link rel="preconnect" href="https://fonts.googleapis.com">
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
         <link rel="stylesheet" href="{{ route_prefix }}static/app.css">
         <style>
-        /* Inline font fallback — ShareTechMono kept for canvas text (PIXI) */
+        /*
+          Fonts are self-hosted: kube-ops-view commonly runs in-cluster, behind
+          `kubectl proxy`, or fully air-gapped. Loading them from a CDN made the first
+          paint depend on external egress (and leaked client IPs to a third party).
+        */
+        @font-face {
+          font-family: 'DM Sans';
+          font-style: normal;
+          font-weight: 400 600;
+          font-display: swap;
+          src: url({{ route_prefix }}static/fonts/dmsans-latin.woff2) format('woff2');
+        }
+        @font-face {
+          font-family: 'JetBrains Mono';
+          font-style: normal;
+          font-weight: 400 500;
+          font-display: swap;
+          src: url({{ route_prefix }}static/fonts/jetbrainsmono-latin.woff2) format('woff2');
+        }
+        /* ShareTechMono is used for canvas text (PIXI) */
         @font-face {
           font-family: 'ShareTechMono';
           font-style: normal;
           font-weight: 400;
+          font-display: swap;
           src: local('Share Tech Mono'), local('ShareTechMono-Regular'),
                url({{ route_prefix }}static/sharetechmono.woff2) format('woff2');
         }
         </style>
     </head>
     <body>
-        <!-- Loading screen (hidden after JS loads) -->
+        <!-- Loading screen (hidden once the app has started) -->
         <div id="loading">
             <div class="loading-spinner"></div>
             <span>Loading Kubernetes clusters…</span>
@@ -30,14 +46,16 @@
 
         <!-- App layout -->
         <div id="app-layout">
-            <!-- HTML Top Bar (controls) -->
-            <div id="top-bar" class="top-bar" role="toolbar" aria-label="Controls"></div>
+            <!-- HTML Top Bar (controls). NOTE: not role="toolbar" — that role commits to
+                 roving-tabindex/arrow-key navigation, which does not fit free-text inputs
+                 and would fight the arrow-key panning of the canvas. -->
+            <nav id="top-bar" class="top-bar" aria-label="Controls"></nav>
 
             <!-- Canvas area (PIXI.js renders here) -->
-            <div id="canvas-container"></div>
+            <main id="canvas-container"></main>
 
-            <!-- HTML Status Bar -->
-            <div id="status-bar" class="status-bar" role="status" aria-live="polite"></div>
+            <!-- HTML Status Bar (the live region is scoped to the connection state) -->
+            <div id="status-bar" class="status-bar"></div>
         </div>
 
         <!-- HTML Tooltip (fixed, follows cursor) -->
@@ -49,11 +67,36 @@
             <div class="help-modal-content"></div>
         </div>
 
+        <!-- Config is passed as data, not as executable JS: json.dumps does not escape
+             "</script>", so interpolating it into a script body is an injection vector. -->
+        <script type="application/json" id="app-config">{{ app_config_json|safe }}</script>
         <script src="{{ route_prefix }}static/build/{{ app_js }}"></script>
         <script>
-            document.getElementById('loading').style.display = 'none';
-            const app = new App({{ app_config_json|safe }});
-            app.run();
+            (function () {
+                var loading = document.getElementById('loading');
+                function fail(message) {
+                    if (!loading) return;
+                    loading.innerHTML = '';
+                    var title = document.createElement('strong');
+                    title.textContent = 'Failed to start';
+                    var detail = document.createElement('span');
+                    detail.textContent = message;
+                    loading.appendChild(title);
+                    loading.appendChild(detail);
+                    loading.classList.add('error');
+                    loading.style.display = 'flex';
+                }
+                try {
+                    var config = JSON.parse(document.getElementById('app-config').textContent);
+                    var app = new App(config);
+                    app.run();
+                    // Hide the spinner only once the app actually started.
+                    if (loading) loading.style.display = 'none';
+                } catch (e) {
+                    fail((e && e.message) || String(e));
+                    throw e;
+                }
+            })();
         </script>
     </body>
 </html>

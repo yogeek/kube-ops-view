@@ -15,7 +15,9 @@
   /* Text */
   --text-primary:  #e8eaed;
   --text-secondary:#9aa0b0;
-  --text-muted:    #5f6577;
+  /* was #5f6577 (~2.9:1 on --bg-secondary) — below the 4.5:1 WCAG AA threshold,
+     and used for real text (status bar, tooltip keys, placeholders). */
+  --text-muted:    #8b91a3;
 
   /* Accent */
   --accent:        #4a9eff;
@@ -43,12 +45,19 @@
   --font-mono:  'JetBrains Mono', 'Cascadia Code', 'Fira Code', 'Courier New', monospace;
 
   /* Spacing */
-  --top-bar-height:    48px;
+  --top-bar-height:    56px;
   --status-bar-height: 28px;
+  --control-height:    32px;
   --radius-sm: 4px;
   --radius-md: 6px;
   --radius-lg: 8px;
   --radius-xl: 12px;
+
+  /* Stacking order (named so future additions don't escalate into magic numbers) */
+  --z-chrome:  100;
+  --z-tooltip: 300;
+  --z-modal:   400;
+  --z-loading: 500;
 }
 
 /* --------------------------------------------------------------------------
@@ -91,6 +100,10 @@ html.theme-blackandwhite {
   --text-primary: #ffffff;
   --text-secondary:#cccccc;
   --border-accent: rgba(255, 255, 255, 0.3);
+  --status-ok:    #ffffff;
+  --status-warn:  #a0a0a0;
+  --status-error: #585858;
+  --status-info:  #d0d0d0;
 }
 
 html.theme-sepia {
@@ -143,6 +156,10 @@ html.theme-highcontrast {
   --text-primary: #ffffff;
   --text-secondary:#ffff00;
   --border-accent: rgba(255, 255, 0, 0.5);
+  --status-ok:    #00ff00;
+  --status-warn:  #ffff00;
+  --status-error: #ff0000;
+  --status-info:  #00ffff;
 }
 
 html.theme-polaroid {
@@ -214,7 +231,7 @@ html, body {
    Top Bar
    -------------------------------------------------------------------------- */
 .top-bar {
-  height: var(--top-bar-height);
+  min-height: var(--top-bar-height);
   background: var(--bg-secondary);
   border-bottom: 1px solid var(--border);
   display: flex;
@@ -222,15 +239,15 @@ html, body {
   padding: 0 12px;
   gap: 8px;
   flex-shrink: 0;
-  z-index: 100;
+  z-index: var(--z-chrome);
   box-shadow: var(--shadow-sm);
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: none;
-}
-
-.top-bar::-webkit-scrollbar {
-  display: none;
+  /* Wrap instead of scrolling: the bar needs ~1200px, so on a 1366x768 laptop the
+     controls at the end (starting with the help button) used to sit off-screen behind
+     a deliberately hidden scrollbar, unreachable by mouse and by keyboard alike. */
+  flex-wrap: wrap;
+  row-gap: 4px;
+  padding-top: 4px;
+  padding-bottom: 4px;
 }
 
 .top-bar-logo {
@@ -249,6 +266,34 @@ html, body {
   height: 24px;
   background: var(--border);
   flex-shrink: 0;
+}
+
+/* Control groups with labels */
+.tb-group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  flex-shrink: 0;
+}
+
+.tb-group-label {
+  font-family: var(--font-mono);
+  /* was 8px: too small to read, and these captions are the only thing identifying
+     what each control group does */
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  padding: 0 2px 2px 2px;
+  white-space: nowrap;
+  line-height: 1;
+}
+
+.tb-group-inner {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 /* Search inputs */
@@ -275,7 +320,7 @@ html, body {
   color: var(--text-primary);
   font-family: var(--font-mono);
   font-size: 12px;
-  height: 32px;
+  height: var(--control-height);
   padding: 0 28px 0 28px;
   width: 180px;
   outline: none;
@@ -334,17 +379,40 @@ html, body {
   color: var(--text-primary);
   font-family: var(--font-ui);
   font-size: 12px;
-  height: 32px;
+  height: var(--control-height);
   padding: 0 24px 0 10px;
   outline: none;
   cursor: pointer;
   appearance: none;
   -webkit-appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%235f6577' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 8px center;
+  /* The arrow is drawn as a mask so it inherits --text-secondary from the active
+     theme. Baking the colour into the data URI left it invisible on the
+     high-contrast / black-and-white themes. */
+  background-image: none;
   flex-shrink: 0;
   transition: border-color 150ms ease, background 150ms ease;
+}
+
+.tb-select-wrap {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.tb-select-wrap::after {
+  content: '';
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 12px;
+  height: 12px;
+  pointer-events: none;
+  background-color: var(--text-secondary);
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
 }
 
 .tb-select:hover {
@@ -374,7 +442,7 @@ html, body {
   color: var(--text-secondary);
   font-family: var(--font-ui);
   font-size: 12px;
-  height: 32px;
+  height: var(--control-height);
   padding: 0 12px;
   cursor: pointer;
   white-space: nowrap;
@@ -420,7 +488,7 @@ html, body {
   border-radius: var(--radius-md);
   color: var(--text-muted);
   font-size: 14px;
-  height: 32px;
+  height: var(--control-height);
   width: 32px;
   cursor: pointer;
   flex-shrink: 0;
@@ -451,7 +519,7 @@ html, body {
   font-size: 11px;
   color: var(--text-muted);
   flex-shrink: 0;
-  z-index: 100;
+  z-index: var(--z-chrome);
 }
 
 .status-indicator {
@@ -511,14 +579,15 @@ html, body {
    -------------------------------------------------------------------------- */
 #tooltip {
   position: fixed;
-  z-index: 9999;
+  z-index: var(--z-tooltip);
+  /* No pointer events during hover — won't block PIXI canvas interactions */
   pointer-events: none;
   max-width: 360px;
-  background: var(--bg-tertiary);
-  border: 1px solid var(--border);
+  min-width: 220px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-accent);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-lg);
-  padding: 10px 12px;
   font-size: 12px;
   line-height: 1.5;
   opacity: 0;
@@ -527,11 +596,81 @@ html, body {
   font-family: var(--font-mono);
   color: var(--text-primary);
   display: none;
+  /* clip the rounded corners; the scrollable region is .tt-content */
+  overflow: hidden;
 }
 
 #tooltip.visible {
   opacity: 1;
   transform: translateY(0);
+}
+
+#tooltip.pinned {
+  /* When pinned, allow mouse interaction for scrolling and text selection */
+  pointer-events: auto;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent), var(--shadow-lg);
+}
+
+/* Tooltip toolbar (pin + close buttons) */
+.tt-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  padding: 4px 6px 0;
+}
+
+.tt-close-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 11px;
+  padding: 2px 5px;
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  opacity: 0.6;
+  transition: opacity 150ms ease, background 150ms ease;
+  line-height: 1;
+}
+
+.tt-close-btn:hover {
+  opacity: 1;
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.tt-close-btn {
+  display: none;
+}
+
+#tooltip.pinned .tt-close-btn {
+  display: inline-flex;
+}
+
+/* Tooltip scrollable content area */
+.tt-content {
+  max-height: 60vh;
+  overflow-y: auto;
+  padding: 6px 12px 10px;
+  /* Text is selectable for copy-paste */
+  user-select: text;
+  -webkit-user-select: text;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+.tt-content::-webkit-scrollbar {
+  width: 4px;
+}
+
+.tt-content::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.tt-content::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 2px;
 }
 
 /* Tooltip rich content styles */
@@ -550,6 +689,9 @@ html, body {
   border-bottom: 1px solid var(--border);
   font-family: var(--font-mono);
   word-break: break-all;
+  /* Selectable */
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 .tt-section {
@@ -590,13 +732,100 @@ html, body {
   line-height: 1.5;
 }
 
+/* Label rows with filter button */
+.tt-label-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-left: 12px;
+  border-radius: var(--radius-sm);
+  transition: background 100ms ease;
+}
+
+.tt-label-row:hover {
+  background: var(--bg-hover);
+}
+
+.tt-label-text {
+  flex: 1;
+  padding-left: 0;
+}
+
+.tt-filter-btn {
+  flex-shrink: 0;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 1;
+  padding: 1px 4px;
+  /* Faint rather than fully transparent: opacity:0 made these buttons impossible to
+     discover on touch devices, where :hover never fires. */
+  opacity: 0.45;
+  transition: opacity 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+@media (hover: none) {
+  .tt-filter-btn {
+    opacity: 1;
+    /* comfortable tap target */
+    padding: 6px 10px;
+  }
+}
+
+.tt-label-row:hover .tt-filter-btn {
+  opacity: 1;
+}
+
+.tt-filter-btn:hover {
+  color: var(--accent);
+  border-color: var(--border-accent);
+  background: var(--accent-glow);
+}
+
+.tt-link {
+  display: inline-block;
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--accent);
+  text-decoration: none;
+  font-family: var(--font-mono);
+  border: 1px solid var(--border-accent);
+  border-radius: var(--radius-sm);
+  padding: 2px 8px;
+  transition: background 150ms ease;
+}
+
+.tt-link:hover {
+  background: var(--accent-glow);
+}
+
+/* "Click to pin" hint shown on hover tooltip (not pinned) */
+#tooltip:not(.pinned) .tt-toolbar {
+  display: none;
+}
+
+#tooltip:not(.pinned)::after {
+  content: 'Click to pin';
+  display: block;
+  text-align: right;
+  font-size: 9px;
+  color: var(--text-muted);
+  padding: 0 10px 4px;
+  font-family: var(--font-mono);
+  opacity: 0.6;
+  pointer-events: none;
+}
+
 /* --------------------------------------------------------------------------
    Help Modal
    -------------------------------------------------------------------------- */
 #help-modal {
   position: fixed;
   inset: 0;
-  z-index: 10000;
+  z-index: var(--z-modal);
   display: none;
   align-items: center;
   justify-content: center;
@@ -733,7 +962,7 @@ kbd {
 #loading {
   position: fixed;
   inset: 0;
-  z-index: 20000;
+  z-index: var(--z-loading);
   background: var(--bg-primary);
   display: flex;
   flex-direction: column;
@@ -801,11 +1030,8 @@ body.dashboard-mode .status-bar {
    Responsive — narrow screens
    -------------------------------------------------------------------------- */
 @media (max-width: 900px) {
-  .top-bar {
-    flex-wrap: nowrap;
-    height: var(--top-bar-height);
-  }
-
+  /* NOTE: do NOT re-add flex-wrap:nowrap / a fixed height here — the bar must be
+     allowed to wrap, otherwise the trailing controls overflow off-screen. */
   .search-input {
     width: 130px;
   }
@@ -832,4 +1058,34 @@ body.dashboard-mode .status-bar {
   .search-input {
     width: 100px;
   }
+}
+
+/* --------------------------------------------------------------------------
+   Reduced Motion — respect the OS setting (WCAG 2.3.3)
+   The app also defaults its own ANIM toggle from this setting (see app.js).
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .loading-spinner {
+    /* a spinner with no animation reads as a broken graphic */
+    display: none;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Startup failure state (see the bootstrap script in index.html)
+   -------------------------------------------------------------------------- */
+#loading.error {
+  color: var(--status-error);
+  gap: 6px;
+  text-align: center;
+  padding: 0 24px;
 }

@@ -3,6 +3,30 @@ import { Pod } from './pod.js'
 import App from './app.js'
 const PIXI = require('pixi.js')
 
+/**
+ * Destroy a detached display object and everything it owns, EXCEPT Pods.
+ *
+ * Pods are cached in the ALL_PODS registry and deliberately reused across redraws
+ * (that is what makes the move animation possible), so they must be detached and
+ * left alive. Everything else — Node graphics, Bars, and their PIXI.Text objects,
+ * each of which owns a canvas-backed GPU texture — is destroyed here; otherwise a
+ * cluster of N nodes leaks ~5 textures per node on every SSE update.
+ */
+export function destroyDetached(displayObject) {
+    if (!displayObject || displayObject._destroyed) {
+        return
+    }
+    if (displayObject.pod) {
+        // a Pod (or unassigned Pod): keep it, it is owned by the ALL_PODS registry
+        return
+    }
+    for (const child of (displayObject.children || []).slice()) {
+        displayObject.removeChild(child)
+        destroyDetached(child)
+    }
+    displayObject.destroy({children: false, texture: true, baseTexture: true})
+}
+
 export default class Cluster extends PIXI.Graphics {
     constructor (cluster, status, tooltip, config) {
         super()
@@ -12,19 +36,27 @@ export default class Cluster extends PIXI.Graphics {
         this.config = config
     }
 
-    destroy() {
+    destroy(options) {
         if (this.tick) {
             PIXI.ticker.shared.remove(this.tick, this)
         }
-        super.destroy()
+        super.destroy(options)
     }
 
     pulsate(_time) {
         const v = Math.sin((PIXI.ticker.shared.lastTime % 1000) / 1000. * Math.PI)
         this.alpha = 0.4 + (v * 0.6)
+        App.current.requestRender()
     }
 
     draw () {
+        // Destroy the previous generation instead of merely detaching it: every redraw
+        // rebuilds all Node/Bars objects, each carrying canvas-backed PIXI.Text textures
+        // that would otherwise leak a GPU texture per node per update.
+        for (const child of this.children.slice()) {
+            this.removeChild(child)
+            destroyDetached(child)
+        }
         this.removeChildren()
         this.clear()
         const left = 10
@@ -87,9 +119,8 @@ export default class Cluster extends PIXI.Graphics {
 
         const maxWidth = (window.innerWidth * (1/this.config.initialScale)) - (this.heightOfWorkerNodePx * 1.2)
 
-        for (const nodeName of Object.keys(this.cluster.nodes).sort()) {
-            const node = this.cluster.nodes[nodeName]
-            
+        const sortedNodes = Object.values(this.cluster.nodes).sort(App.current.nodeSorterFn)
+        for (const node of sortedNodes) {
             // Apply node filter - skip nodes that don't match the filter
             if (App.current.nodeFilterFn && !App.current.nodeFilterFn(node)) {
                 continue
@@ -174,12 +205,16 @@ export default class Cluster extends PIXI.Graphics {
         // Add status indicator circle
         const statusCircle = new PIXI.Graphics()
         const nowSeconds = Date.now() / 1000
-        const secondsSinceLastQuery = this.status ? nowSeconds - this.status.last_query_time : Infinity
-        let statusColor = 0xe06060 // red (very stale)
+        const lastQueryTime = (this.status && this.status.last_query_time) || 0
+        // 0 means "never reported" — treat as stale rather than letting NaN comparisons
+        // silently fall through to the red branch for a perfectly healthy cluster.
+        const secondsSinceLastQuery = lastQueryTime ? nowSeconds - lastQueryTime : Infinity
+        const theme = App.current.theme
+        let statusColor = theme.statusError // very stale
         if (secondsSinceLastQuery < 10) {
-            statusColor = 0x66cc88 // green (fresh)
+            statusColor = theme.statusOk // fresh
         } else if (secondsSinceLastQuery < 30) {
-            statusColor = 0xf0c040 // amber (stale)
+            statusColor = theme.statusWarn // stale
         }
         statusCircle.beginFill(statusColor, 1)
         statusCircle.drawCircle(0, 0, 4)
@@ -191,7 +226,7 @@ export default class Cluster extends PIXI.Graphics {
         this.addChild(topHandle)
 
         let newTick = null
-        if (this.status && this.status.last_query_time < nowSeconds - 20) {
+        if (lastQueryTime && lastQueryTime < nowSeconds - 20) {
             newTick = this.pulsate
         }
 

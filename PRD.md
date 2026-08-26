@@ -1,5 +1,12 @@
 # PRD: Kube-Ops-View Modernization
 
+> **STATUS: superseded.** This document describes the `modernize-ui` phase, which is
+> complete. The subsequent v2 work deliberately departs from the constraint below and
+> moved the UI *chrome* (top bar, tooltip, help modal, status bar) to HTML/CSS —
+> see `app/src/components/` and `kube_ops_view/static/app.css`. PIXI.js remains the
+> renderer for the visualisation itself (clusters, nodes, pods, bars).
+> Treat the "IMPORTANT constraints" section as historical.
+
 ## Context
 
 This project is **kube-ops-view**, a real-time Kubernetes cluster visualizer. The frontend is built entirely with **PIXI.js** (WebGL canvas rendering) - there is NO HTML DOM UI. The backend is **Python/Flask/gevent** streaming cluster data via SSE. All UI elements (menu bar, select boxes, tooltips, nodes, pods) are drawn programmatically on a canvas.

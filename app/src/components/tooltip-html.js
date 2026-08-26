@@ -1,7 +1,14 @@
 /**
  * TooltipHTML — HTML-based tooltip that replaces the PIXI.js Tooltip.
- * Implements the same interface: setText(), setHTML(), visible, position
- * so existing pod.js / node.js / bars.js code works unchanged.
+ * Interface used by pod.js / node.js / bars.js: setText(), appendLink(),
+ * showAtCursor(), visible, pin().
+ *
+ * Hover  → tooltip follows the pointer (pointer-events: none)
+ * Click  → tooltip pins in place (pointer-events: auto: scrollable + copy-paste)
+ * Labels → each label has a ⊕ button to apply it as a filter directly
+ *
+ * NOTE: content is always built with textContent / real DOM nodes — never innerHTML —
+ * because pod and node labels are attacker-influenced (anyone who can create a workload).
  */
 export default class TooltipHTML {
     constructor() {
@@ -10,91 +17,297 @@ export default class TooltipHTML {
         this._mouseX = 0
         this._mouseY = 0
         this._useMousePos = false
-        this._canvasOffsetTop = 0
+        this._pinned = false
+        this._labelFilterFn = null
+        this._hideTimer = null
+        this._posFrame = null
 
-        // Track mouse position for cursor-following tooltips
+        this._setupTooltipElement()
+
         if (typeof document !== 'undefined') {
-            document.addEventListener('mousemove', (e) => {
-                this._mouseX = e.clientX
-                this._mouseY = e.clientY
-                if (this._visible && this._useMousePos) {
+            const track = (clientX, clientY) => {
+                this._mouseX = clientX
+                this._mouseY = clientY
+                if (this._visible && this._useMousePos && !this._pinned) {
                     this._updatePositionFromMouse()
+                }
+            }
+
+            document.addEventListener('mousemove', (e) => track(e.clientX, e.clientY))
+            // Touch devices never fire mousemove: without this the tooltip would always
+            // render at 0,0 (behind the top bar).
+            document.addEventListener('touchstart', (e) => {
+                if (e.touches && e.touches.length) {
+                    track(e.touches[0].clientX, e.touches[0].clientY)
+                }
+            }, {passive: true})
+
+            // Click outside unpins
+            document.addEventListener('mousedown', (e) => {
+                if (this._pinned && this._el && !this._el.contains(e.target)) {
+                    this._unpin()
+                    this.visible = false
+                }
+            })
+
+            // Escape unpins/closes the tooltip
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && this._pinned) {
+                    this._unpin()
+                    this.visible = false
                 }
             })
         }
     }
 
-    setCanvasOffset(top) {
-        this._canvasOffsetTop = top
+    _setupTooltipElement() {
+        if (!this._el) return
+
+        // Toolbar (shown only when pinned)
+        const toolbar = document.createElement('div')
+        toolbar.className = 'tt-toolbar'
+
+        this._closeBtn = document.createElement('button')
+        this._closeBtn.className = 'tt-close-btn'
+        this._closeBtn.title = 'Close'
+        this._closeBtn.innerHTML = '✕'
+        this._closeBtn.addEventListener('click', (e) => {
+            e.stopPropagation()
+            this._unpin()
+            this.visible = false
+        })
+        toolbar.appendChild(this._closeBtn)
+
+        this._el.appendChild(toolbar)
+
+        // Scrollable + text-selectable content area
+        this._content = document.createElement('div')
+        this._content.className = 'tt-content'
+        this._el.appendChild(this._content)
+    }
+
+    /**
+     * Set the label filter callback. Called by pod.js/node.js on each mouseover
+     * so the ⊕ buttons know which filter to update.
+     * @param {function(string): void} fn  Receives a "key=value" label string
+     */
+    setLabelFilterFn(fn) {
+        if (this._pinned) return
+        this._labelFilterFn = fn
+    }
+
+    /** Pin the tooltip at its current screen position (called on click). */
+    pin() {
+        this._pin()
+    }
+
+    _pin() {
+        this._pinned = true
+        if (this._el) {
+            this._el.classList.add('pinned')
+            this._el.style.pointerEvents = 'auto'
+        }
+    }
+
+    _unpin() {
+        this._pinned = false
+        if (this._el) {
+            this._el.classList.remove('pinned')
+            this._el.style.pointerEvents = 'none'
+        }
+    }
+
+    /**
+     * Position the tooltip next to the cursor. Replaces the old `position` setter,
+     * which silently ignored the PIXI point it was handed.
+     */
+    showAtCursor() {
+        this._useMousePos = true
+        if (this._visible && !this._pinned) {
+            this._updatePositionFromMouse()
+        }
     }
 
     setText(text) {
-        if (!this._el) return
-        // Format plain text with HTML structure for better readability
-        const html = this._formatPlainText(text)
-        this._el.innerHTML = html
+        // A pinned tooltip must keep showing what the user pinned. Without this guard,
+        // simply moving the mouse towards the pinned window (across other pods) silently
+        // replaces its content and destroys any in-progress text selection.
+        if (this._pinned) return
+        if (!this._content) return
+        this._content.innerHTML = ''
+        this._content.appendChild(this._buildFromText(text))
     }
 
-    setHTML(html) {
-        if (this._el) {
-            this._el.innerHTML = html
+    /**
+     * Append a link row at the bottom of the tooltip content.
+     * Used to surface pod/node dashboard URLs without requiring a click.
+     */
+    appendLink(url, label) {
+        if (this._pinned) return
+        if (!this._content || !url) return
+        // The URL template is operator-supplied; only allow real web links so that a
+        // "javascript:" template cannot turn into one-click script execution.
+        let safeUrl
+        try {
+            const parsed = new URL(url, window.location.href)
+            if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+                return
+            }
+            safeUrl = parsed.href
+        } catch (e) {
+            return
         }
+        const link = document.createElement('a')
+        link.className = 'tt-link'
+        link.href = safeUrl
+        link.target = '_blank'
+        link.rel = 'noopener noreferrer'
+        link.textContent = '🔗 ' + (label || 'Open')
+        this._content.appendChild(link)
     }
 
-    _formatPlainText(text) {
-        if (!text) return ''
+    /**
+     * Build DOM nodes from plain text. Builds programmatically (not innerHTML)
+     * so that label filter buttons can have real event listeners.
+     *
+     * Format rules:
+     *   Line 1              → .tt-title
+     *   "Key:"              → .tt-section (section header, no value)
+     *   "Key  : Value"      → .tt-row key/val
+     *   "  key: value"      → .tt-label-row when inside "Labels" section (with ⊕ button)
+     *                       → .tt-sub otherwise
+     */
+    _buildFromText(text) {
+        const body = document.createElement('div')
+        body.className = 'tt-body'
+
+        if (!text) return body
+
         const lines = text.split('\n')
-        let html = '<div class="tt-body">'
         let firstLine = true
+        let inLabelsSection = false
+
         for (const line of lines) {
             if (!line.trim()) continue
+
             if (firstLine) {
-                // First line is the pod/node name — make it a title
-                html += `<div class="tt-title">${this._esc(line.trim())}</div>`
+                const title = document.createElement('div')
+                title.className = 'tt-title'
+                title.textContent = line.trim()
+                body.appendChild(title)
                 firstLine = false
                 continue
             }
-            // Key: Value lines
+
+            const isIndented = line.startsWith('  ') || line.startsWith('\t')
             const colonIdx = line.indexOf(':')
-            if (colonIdx > 0 && colonIdx < 20) {
+
+            if (!isIndented && colonIdx > 0 && colonIdx < 20) {
                 const key = line.substring(0, colonIdx).trim()
                 const val = line.substring(colonIdx + 1).trim()
-                if (key && val) {
-                    html += `<div class="tt-row"><span class="tt-key">${this._esc(key)}</span><span class="tt-val">${this._esc(val)}</span></div>`
-                } else if (key) {
-                    html += `<div class="tt-section">${this._esc(key)}</div>`
+
+                if (!val) {
+                    // Section header (e.g. "Labels:", "Containers:", "CPU:")
+                    const section = document.createElement('div')
+                    section.className = 'tt-section'
+                    section.textContent = key
+                    body.appendChild(section)
+                    inLabelsSection = key.toLowerCase().includes('label')
+                } else {
+                    // Key: value pair
+                    inLabelsSection = false
+                    body.appendChild(this._makeRow(key, val))
                 }
-            } else if (line.startsWith('  ') || line.startsWith('\t')) {
-                // Indented line — sub-item
-                html += `<div class="tt-sub">${this._esc(line.trim())}</div>`
+            } else if (isIndented) {
+                const trimmed = line.trim()
+
+                if (inLabelsSection) {
+                    body.appendChild(this._makeLabelRow(trimmed))
+                } else {
+                    const sub = document.createElement('div')
+                    sub.className = 'tt-sub'
+                    sub.textContent = trimmed
+                    body.appendChild(sub)
+                }
             } else {
-                html += `<div class="tt-row">${this._esc(line.trim())}</div>`
+                const row = document.createElement('div')
+                row.className = 'tt-row'
+                row.textContent = line.trim()
+                body.appendChild(row)
             }
         }
-        html += '</div>'
-        return html
+
+        return body
     }
 
-    _esc(str) {
-        return str
-            .replace(/&/g, '&amp;')
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;')
+    _makeRow(key, val) {
+        const row = document.createElement('div')
+        row.className = 'tt-row'
+        const keyEl = document.createElement('span')
+        keyEl.className = 'tt-key'
+        keyEl.textContent = key
+        const valEl = document.createElement('span')
+        valEl.className = 'tt-val'
+        valEl.textContent = val
+        row.appendChild(keyEl)
+        row.appendChild(valEl)
+        return row
+    }
+
+    _makeLabelRow(labelDisplay) {
+        // labelDisplay is "key: value" — convert to filter string "key=value"
+        const sepIdx = labelDisplay.indexOf(': ')
+        const filterStr = sepIdx > 0
+            ? labelDisplay.substring(0, sepIdx) + '=' + labelDisplay.substring(sepIdx + 2)
+            : labelDisplay
+
+        const row = document.createElement('div')
+        row.className = 'tt-label-row'
+
+        const text = document.createElement('span')
+        text.className = 'tt-sub tt-label-text'
+        text.textContent = labelDisplay
+        row.appendChild(text)
+
+        if (this._labelFilterFn) {
+            const btn = document.createElement('button')
+            btn.className = 'tt-filter-btn'
+            btn.title = 'Filter by ' + filterStr
+            btn.textContent = '⊕'
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation()
+                this._labelFilterFn(filterStr)
+            })
+            row.appendChild(btn)
+        }
+
+        return row
     }
 
     set visible(val) {
+        if (this._pinned && !val) return
         this._visible = val
         if (!this._el) return
+        if (this._hideTimer) {
+            clearTimeout(this._hideTimer)
+            this._hideTimer = null
+        }
         if (val) {
             this._el.style.display = 'block'
             requestAnimationFrame(() => {
-                if (this._el) this._el.classList.add('visible')
+                if (this._el && this._visible) this._el.classList.add('visible')
             })
-            if (this._useMousePos) {
+            if (this._useMousePos && !this._pinned) {
                 this._updatePositionFromMouse()
             }
         } else {
             this._el.classList.remove('visible')
+            this._hideTimer = setTimeout(() => {
+                this._hideTimer = null
+                if (!this._visible && this._el) {
+                    this._el.style.display = 'none'
+                }
+            }, 150)
         }
     }
 
@@ -102,42 +315,34 @@ export default class TooltipHTML {
         return this._visible
     }
 
-    // PIXI tooltip position is set as a PIXI.Point (x, y in canvas coordinates)
-    // We convert to screen coords by adding the canvas container offset
-    set position(pt) {
-        // Use mouse position if available (smoother tracking)
-        this._useMousePos = true
-        if (this._visible) {
-            this._updatePositionFromMouse()
-        }
-    }
-
-    get position() {
-        return { x: this._mouseX, y: this._mouseY }
-    }
-
     _updatePositionFromMouse() {
         if (!this._el) return
-        const margin = 16
-        const vw = window.innerWidth
-        const vh = window.innerHeight
-        const elW = this._el.offsetWidth || 240
-        const elH = this._el.offsetHeight || 100
+        // Coalesce into a single animation frame: reading offsetWidth/offsetHeight and
+        // then writing left/top on every mousemove forces a synchronous layout per event.
+        if (this._posFrame) return
+        this._posFrame = requestAnimationFrame(() => {
+            this._posFrame = null
+            if (!this._el) return
+            const margin = 16
+            const vw = window.innerWidth
+            const vh = window.innerHeight
+            const elW = this._el.offsetWidth || 260
+            const elH = this._el.offsetHeight || 120
 
-        let x = this._mouseX + 16
-        let y = this._mouseY + 16
+            let x = this._mouseX + 16
+            let y = this._mouseY + 16
 
-        if (x + elW + margin > vw) x = this._mouseX - elW - 8
-        if (y + elH + margin > vh) y = this._mouseY - elH - 8
-        if (x < margin) x = margin
-        if (y < margin) y = margin
+            if (x + elW + margin > vw) x = this._mouseX - elW - 8
+            if (y + elH + margin > vh) y = this._mouseY - elH - 8
+            if (x < margin) x = margin
+            if (y < margin) y = margin
 
-        this._el.style.left = x + 'px'
-        this._el.style.top = y + 'px'
+            this._el.style.left = x + 'px'
+            this._el.style.top = y + 'px'
+        })
     }
 
-    // No-op PIXI compat methods (so existing code doesn't break)
-    draw() {}
-    clear() {}
-    addChild() {}
+    onSourceMouseLeave() {
+        this.visible = false
+    }
 }

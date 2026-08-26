@@ -8,7 +8,6 @@ export default class Config {
         this.reloadIntervalSeconds = 0
         this.initialScale = 1.0
         this.renderer = 'auto'
-        this.podFilterMode = null
         // make sure we got activity at least every 20 seconds
         this.keepAliveSeconds = 20
         // always reconnect after 5 minutes
@@ -27,7 +26,6 @@ export default class Config {
         config.reloadIntervalSeconds = parseInt(params.get('reload')) || 0
         config.initialScale = parseFloat(params.get('scale')) || 1.0
         config.renderer = params.get('renderer') || 'auto'
-        config.podFilterMode = params.get('podfilter') || null
         return config
     }
 

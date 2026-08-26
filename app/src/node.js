@@ -21,10 +21,12 @@ export const isMaster = (labels) => {
         if (key == 'node-role.kubernetes.io/control-plane' ||
             key == 'node-role.kubernetes.io/master' ||
             key == 'kubernetes.io/role' && labels[key] == 'master' ||
-            key == 'master') {
+            // a plain "master" label only counts when it is actually truthy
+            key == 'master' && labels[key] !== 'false') {
             return true
         }
     }
+    return false
 }
 
 const showOnlyWorkers = (node) => {
@@ -35,10 +37,12 @@ const showOnlyWorkers = (node) => {
 }
 
 const showOnlyControlPlane = (node) => {
-    return isMaster(node.labels)
+    return isMaster(node.labels) === true
 }
 
 const showOnlyReady = (node) => {
+    // If the API did not send conditions we cannot tell — show the node rather than
+    // silently hiding something that may well be healthy.
     if (!node.status || !node.status.conditions) {
         return true
     }
@@ -65,6 +69,16 @@ export const ALL_NODES_FILTERS = [
     },
 ]
 
+const sortNodesByName = (a, b) => (a.name || '').localeCompare(b.name || '')
+const sortNodesByPodsDesc = (a, b) => Object.keys(b.pods).length - Object.keys(a.pods).length
+const sortNodesByPodsAsc = (a, b) => Object.keys(a.pods).length - Object.keys(b.pods).length
+
+export const ALL_NODE_SORTS = [
+    { text: 'NODE: NAME', value: sortNodesByName },
+    { text: 'NODE: PODS ↓', value: sortNodesByPodsDesc },
+    { text: 'NODE: PODS ↑', value: sortNodesByPodsAsc },
+]
+
 
 
 export class Node extends PIXI.Graphics {
@@ -80,21 +94,34 @@ export class Node extends PIXI.Graphics {
 
     getResourceUsage() {
         const resources = {}
-        for (const key of Object.keys(this.node.status.capacity)) {
+        // capacity/allocatable are .get()-mapped server side and can legitimately be
+        // null (NotReady node, node that never registered). Without these guards the
+        // exception escapes Cluster.draw() -> App.update() and blanks the whole canvas.
+        const status = this.node.status || {}
+        const capacity = status.capacity || {}
+        const allocatable = status.allocatable || {}
+        for (const key of Object.keys(capacity)) {
             resources[key] = {
-                'capacity': parseResource(this.node.status.capacity[key]),
+                'capacity': parseResource(capacity[key]),
                 'reserved': 0,
                 'requested': 0,
                 'used': 0
             }
-            const allocatable = this.node.status.allocatable[key]
-            if (allocatable) {
-                resources[key]['reserved'] = resources[key]['capacity'] - parseResource(allocatable)
+            if (allocatable[key]) {
+                resources[key]['reserved'] = resources[key]['capacity'] - parseResource(allocatable[key])
+            }
+        }
+        // Always present so downstream drawing code can rely on them
+        for (const key of ['cpu', 'memory', 'pods']) {
+            if (!resources[key]) {
+                resources[key] = {'capacity': 0, 'reserved': 0, 'requested': 0, 'used': 0}
             }
         }
         if (this.node.usage) {
             for (const key of Object.keys(this.node.usage)) {
-                resources[key]['used'] = parseResource(this.node.usage[key])
+                if (resources[key]) {
+                    resources[key]['used'] = parseResource(this.node.usage[key])
+                }
             }
         }
         let numberOfPods = 0
@@ -102,9 +129,14 @@ export class Node extends PIXI.Graphics {
             numberOfPods++
             // do not account for completed jobs
             if (pod.phase != 'Succeeded') {
-                for (const container of pod.containers) {
+                for (const container of pod.containers || []) {
                     if (container.resources && container.resources.requests) {
                         for (const key of Object.keys(container.resources.requests)) {
+                            // a pod may request a resource the node does not report
+                            // (e.g. nvidia.com/gpu, hugepages-*)
+                            if (!resources[key]) {
+                                continue
+                            }
                             resources[key].requested += parseResource(container.resources.requests[key])
                         }
                     }
@@ -123,13 +155,42 @@ export class Node extends PIXI.Graphics {
         topHandle.drawRect(0, 0, this.widthOfNodePx, App.current.heightOfTopHandlePx)
         topHandle.endFill()
 
-        // there is about 2.83 letters per pod
-        const roomForText = Math.floor(2.83 * this.podsPerRow)
+        // ── Pod count badge (single source of truth for "pods on this node") ──
+        // Counts ALL pods, matching the capacity figure and the bars tooltip. A second,
+        // differently-scoped counter used to be drawn by bars.js; it was removed because
+        // two disagreeing "X/Y" labels on the same node are worse than none.
+        const capacity = (this.node.status && this.node.status.capacity) || {}
+        const podCount = Object.keys(this.node.pods).length
+        const podCapacity = parseInt(capacity.pods) || 0
+        const podCountLabel = podCapacity ? `${podCount}/${podCapacity}` : String(podCount)
+        const podUsageRatio = podCapacity ? podCount / podCapacity : 0
+        const badgeColor = podUsageRatio > 0.8 ? 0xcc4400 : 0x000000
+        const podCountText = new PIXI.Text(podCountLabel, {fontFamily: 'ShareTechMono', fontSize: 9, fill: 0xffffff})
+        const badgeW = podCountText.width + 6
+        const badgeH = 11
+
+        // Ellipsize the node name to the space actually left by the badge, so the two
+        // never overlap (~2.83 characters fit per pod column).
+        const charsPerPod = 2.83
+        const pxPerChar = (this.widthOfNodePx - 4) / Math.max(1, charsPerPod * this.podsPerRow)
+        const roomForText = Math.max(3, Math.floor((this.widthOfNodePx - badgeW - 9) / Math.max(1, pxPerChar)))
         const ellipsizedNodeName = this.node.name.length > roomForText ? this.node.name.substring(0, roomForText).concat('…') : this.node.name
         const text = new PIXI.Text(ellipsizedNodeName, {fontFamily: 'ShareTechMono', fontSize: 10, fill: 0x000000})
         text.x = 2
         text.y = 2
         topHandle.addChild(text)
+
+        const badge = new PIXI.Graphics()
+        badge.beginFill(badgeColor, 0.85)
+        badge.drawRoundedRect(0, 0, badgeW, badgeH, 3)
+        badge.endFill()
+        podCountText.x = 3
+        podCountText.y = 1
+        badge.x = this.widthOfNodePx - badgeW - 3
+        badge.y = 2
+        badge.addChild(podCountText)
+        topHandle.addChild(badge)
+
         nodeBox.addChild(topHandle)
         nodeBox.lineStyle(2, App.current.theme.primaryColor, 1)
         nodeBox.beginFill(App.current.theme.secondaryColor, 1)
@@ -145,15 +206,22 @@ export class Node extends PIXI.Graphics {
 
         // Add visual distinction for control-plane nodes
         if (isMaster(this.node.labels)) {
-            nodeBox.beginFill(0xffaa44, 1)
+            nodeBox.beginFill(App.current.theme.controlPlaneAccent, 1)
             nodeBox.drawRect(0, 0, 3, this.heightOfNodePx)
             nodeBox.endFill()
         }
         topHandle.interactive = true
         topHandle.on('mouseover', function () {
+            // Set label filter callback so ⊕ buttons add to node filter
+            nodeBox.tooltip.setLabelFilterFn && nodeBox.tooltip.setLabelFilterFn((labelStr) => {
+                App.current.nodeFilterString = labelStr
+                App.current.applyNodeFilter()
+                if (App.current._topBar) App.current._topBar.updateNodeSearch(labelStr)
+            })
             let s = nodeBox.node.name
+            const labels = nodeBox.node.labels || {}
             const roles = []
-            for (const key of Object.keys(nodeBox.node.labels)) {
+            for (const key of Object.keys(labels)) {
                 if (key.startsWith('node-role.kubernetes.io/')) {
                     roles.push(key.substring('node-role.kubernetes.io/'.length))
                 }
@@ -161,23 +229,31 @@ export class Node extends PIXI.Graphics {
             if (roles.length > 0) {
                 s += '\nRoles: ' + roles.join(', ')
             }
-            s += '\nLabels:'
-            for (const key of Object.keys(nodeBox.node.labels).sort()) {
-                s += '\n  ' + key + ': ' + nodeBox.node.labels[key]
+            const labelKeys = Object.keys(labels).sort()
+            if (labelKeys.length) {
+                s += '\nLabels:'
+                for (const key of labelKeys) {
+                    s += '\n  ' + key + ': ' + labels[key]
+                }
             }
             nodeBox.tooltip.setText(s)
-            nodeBox.tooltip.position = nodeBox.toGlobal(new PIXI.Point(0, App.current.heightOfTopHandlePx))
+            if (App.current.config.nodeLinkUrlTemplate !== null) {
+                const url = App.current.config.nodeLinkUrlTemplate
+                    .replace('{cluster}', encodeURIComponent(nodeBox.cluster.cluster.id))
+                    .replace('{name}', encodeURIComponent(nodeBox.node.name))
+                nodeBox.tooltip.appendLink(url, 'Open node')
+            }
+            nodeBox.tooltip.showAtCursor()
             nodeBox.tooltip.visible = true
         })
         topHandle.on('mouseout', function () {
-            nodeBox.tooltip.visible = false
+            nodeBox.tooltip.onSourceMouseLeave ? nodeBox.tooltip.onSourceMouseLeave() : (nodeBox.tooltip.visible = false)
         })
-        if (App.current.config.nodeLinkUrlTemplate !== null) {
-            topHandle.buttonMode = true
-            topHandle.on('click', function() {
-                window.open(App.current.config.nodeLinkUrlTemplate.replace('{cluster}', nodeBox.cluster.cluster.id).replace('{name}', nodeBox.node.name), '_blank')
-            })
-        }
+        // Click pins the tooltip for reading/copy-paste
+        topHandle.buttonMode = true
+        topHandle.on('click', function() {
+            nodeBox.tooltip.pin()
+        })
         const resources = this.getResourceUsage()
         const bars = new Bars(nodeBox, resources, nodeBox.tooltip)
         bars.x = 0
@@ -185,14 +261,6 @@ export class Node extends PIXI.Graphics {
         nodeBox.addChild(bars.draw())
 
         nodeBox.addPods(App.current.sorterFn)
-
-        // Add pod count text showing X/Y (displayed/capacity)
-        const displayedPods = Object.values(this.node.pods).filter(pod => pod.namespace !== 'kube-system').length
-        const totalCapacity = this.node.status.capacity.pods
-        const podCountText = new PIXI.Text(`${displayedPods}/${totalCapacity}`, {fontFamily: 'ShareTechMono', fontSize: 8, fill: 0x000000})
-        podCountText.x = this.widthOfNodePx - 30
-        podCountText.y = 3
-        topHandle.addChild(podCountText)
 
         return nodeBox
     }

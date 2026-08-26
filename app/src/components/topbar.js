@@ -23,51 +23,63 @@ export default class TopBar {
         sep1.className = 'top-bar-sep'
         el.appendChild(sep1)
 
-        // Pod search input
-        this._podSearchWrap = this._createSearchInput('pod-search', 'Filter pods…', 'pod')
-        el.appendChild(this._podSearchWrap)
-
-        // Node search input
-        this._nodeSearchWrap = this._createSearchInput('node-search', 'Filter nodes…', 'node')
-        el.appendChild(this._nodeSearchWrap)
+        // ── PODS GROUP ──────────────────────────────────────────────
+        const podsGroup = this._createGroup('PODS', [
+            this._createSearchInput('pod-search', 'Filter pods…', 'pod'),
+            this._createSelect('sort-select', this.app.allSorts, this.app.sorterFn, (text, value) => {
+                this.app.changeSorting(text, value)
+            }, 'Sort pods by'),
+            this._createSelect('status-filter-select', this.app.allStatusFilters, this.app.statusFilterFn, (text, value) => {
+                this.app.changeStatusFilter(text, value)
+            }, 'Filter pods by status'),
+        ])
+        el.appendChild(podsGroup)
 
         const sep2 = document.createElement('div')
         sep2.className = 'top-bar-sep'
         el.appendChild(sep2)
 
-        // Sort selector
-        this._sortSelect = this._createSelect('sort-select', this.app.allSorts, this.app.sorterFn, (text, value) => {
-            this.app.changeSorting(text, value)
-        })
-        el.appendChild(this._sortSelect)
-
-        // Theme selector
-        const themeOptions = this.app.allThemeNames.sort().map(name => ({ text: name.toUpperCase(), value: name }))
-        const currentThemeName = this.app.theme.name
-        this._themeSelect = this._createSelect('theme-select', themeOptions, currentThemeName, (text, value) => {
-            this.app.switchTheme(text, value)
-        })
-        el.appendChild(this._themeSelect)
+        // ── NODES GROUP ──────────────────────────────────────────────
+        const nodesGroup = this._createGroup('NODES', [
+            this._createSearchInput('node-search', 'Filter nodes…', 'node'),
+            this._createSelect('node-filter-select', this.app.allNodeFilters, this.app.nodeFilterFn, (text, value) => {
+                this.app.changeNodeFilter(text, value)
+            }, 'Filter nodes by role'),
+            this._createSelect('node-sort-select', this.app.allNodeSorts, this.app.nodeSorterFn, (text, value) => {
+                this.app.changeNodeSorting(text, value)
+            }, 'Sort nodes by'),
+        ])
+        el.appendChild(nodesGroup)
 
         const sep3 = document.createElement('div')
         sep3.className = 'top-bar-sep'
         el.appendChild(sep3)
 
-        // Status filter selector
-        this._statusFilterSelect = this._createSelect('status-filter-select', this.app.allStatusFilters, this.app.statusFilterFn, (text, value) => {
-            this.app.changeStatusFilter(text, value)
-        })
-        el.appendChild(this._statusFilterSelect)
+        // ── GLOBAL CONTROLS ──────────────────────────────────────────
+        // Theme selector (wrapped in labeled group so it's clearly identified)
+        const themeOptions = this.app.allThemeNames.sort().map(name => ({ text: name.toUpperCase(), value: name }))
+        const currentThemeName = this.app.theme.name
+        this._themeSelect = this._createSelect('theme-select', themeOptions, currentThemeName, (text, value) => {
+            this.app.switchTheme(text, value)
+        }, 'Colour theme')
+        el.appendChild(this._createGroup('THEME', [this._themeSelect]))
 
-        // Node filter selector
-        this._nodeFilterSelect = this._createSelect('node-filter-select', this.app.allNodeFilters, this.app.nodeFilterFn, (text, value) => {
-            this.app.changeNodeFilter(text, value)
-        })
-        el.appendChild(this._nodeFilterSelect)
-
-        const sep4 = document.createElement('div')
-        sep4.className = 'top-bar-sep'
-        el.appendChild(sep4)
+        // Filter mode toggle. This is a two-value mode, not an on/off switch, so the
+        // accessible name states the current mode instead of relying on aria-pressed.
+        this._filterModeToggle = this._createToggle(
+            'filter-mode-toggle',
+            this.app.filterMode === 'hide' ? '🙈 HIDE' : '👁 GREY',
+            this.app.filterMode === 'hide',
+            () => {
+                this.app.filterMode = this.app.filterMode === 'hide' ? 'grey' : 'hide'
+                localStorage.setItem('filterMode', this.app.filterMode)
+                this._updateFilterModeToggle()
+                this.app.filter()
+                this.app.applyNodeFilter()
+            }
+        )
+        this._updateFilterModeToggle()
+        el.appendChild(this._filterModeToggle)
 
         // Animation toggle
         this._animToggle = this._createToggle(
@@ -82,27 +94,6 @@ export default class TopBar {
         )
         el.appendChild(this._animToggle)
 
-        // Filter mode toggle
-        const isHide = this.app.filterMode === 'hide'
-        this._filterModeToggle = this._createToggle(
-            'filter-mode-toggle',
-            isHide ? '🙈 HIDE' : '👁 GREY',
-            false,
-            () => {
-                this.app.filterMode = this.app.filterMode === 'hide' ? 'grey' : 'hide'
-                localStorage.setItem('filterMode', this.app.filterMode)
-                const isH = this.app.filterMode === 'hide'
-                this._filterModeToggle.textContent = ''
-                const dot = document.createElement('span')
-                dot.className = 'tb-toggle-dot'
-                this._filterModeToggle.appendChild(dot)
-                this._filterModeToggle.appendChild(document.createTextNode(isH ? ' 🙈 HIDE' : ' 👁 GREY'))
-                this.app.filter()
-                this.app.applyNodeFilter()
-            }
-        )
-        el.appendChild(this._filterModeToggle)
-
         // Help button
         const helpBtn = document.createElement('button')
         helpBtn.className = 'tb-help'
@@ -113,6 +104,47 @@ export default class TopBar {
             this.app.toggleHelpModal()
         })
         el.appendChild(helpBtn)
+    }
+
+    _updateFilterModeToggle() {
+        const btn = this._filterModeToggle
+        if (!btn) return
+        const isHide = this.app.filterMode === 'hide'
+        btn.textContent = ''
+        const dot = document.createElement('span')
+        dot.className = 'tb-toggle-dot'
+        btn.appendChild(dot)
+        btn.appendChild(document.createTextNode(isHide ? ' 🙈 HIDE' : ' 👁 GREY'))
+        btn.classList.toggle('active', isHide)
+        btn.setAttribute('aria-pressed', String(isHide))
+        btn.setAttribute('aria-label', isHide
+            ? 'Filtered-out pods: hidden. Activate to grey them out instead.'
+            : 'Filtered-out pods: greyed out. Activate to hide them instead.')
+        btn.title = btn.getAttribute('aria-label')
+    }
+
+    _createGroup(label, children) {
+        const group = document.createElement('div')
+        group.className = 'tb-group'
+        // role=group + aria-labelledby ties the visible "PODS"/"NODES" caption to the
+        // controls, so a screen reader can tell the pod sorter from the node sorter.
+        group.setAttribute('role', 'group')
+
+        const lbl = document.createElement('span')
+        lbl.className = 'tb-group-label'
+        lbl.id = 'tb-group-label-' + label.toLowerCase().replace(/[^a-z0-9]/g, '')
+        lbl.textContent = label
+        group.appendChild(lbl)
+        group.setAttribute('aria-labelledby', lbl.id)
+
+        const inner = document.createElement('div')
+        inner.className = 'tb-group-inner'
+        for (const child of children) {
+            inner.appendChild(child)
+        }
+        group.appendChild(inner)
+
+        return group
     }
 
     _createSearchInput(id, placeholder, type) {
@@ -179,15 +211,22 @@ export default class TopBar {
             input.focus()
         })
         wrap.appendChild(clearBtn)
+        // Keep an explicit reference: relying on input.nextSibling breaks as soon as a
+        // whitespace text node ends up between the two elements.
+        if (type === 'pod') {
+            this._podClearBtn = clearBtn
+        } else {
+            this._nodeClearBtn = clearBtn
+        }
 
         return wrap
     }
 
-    _createSelect(id, items, currentValue, onChange) {
+    _createSelect(id, items, currentValue, onChange, ariaLabel) {
         const select = document.createElement('select')
         select.id = id
         select.className = 'tb-select'
-        select.setAttribute('aria-label', id.replace(/-/g, ' '))
+        select.setAttribute('aria-label', ariaLabel || id.replace(/-/g, ' '))
 
         let selectedIndex = 0
         items.forEach((item, i) => {
@@ -207,7 +246,11 @@ export default class TopBar {
             onChange(item.text, item.value)
         })
 
-        return select
+        // Wrapper hosts the ::after arrow, which is masked so it follows the theme.
+        const wrap = document.createElement('div')
+        wrap.className = 'tb-select-wrap'
+        wrap.appendChild(select)
+        return wrap
     }
 
     _createToggle(id, label, isActive, onClick) {
@@ -242,7 +285,7 @@ export default class TopBar {
     updatePodSearch(value) {
         if (this._podSearchInput) {
             this._podSearchInput.value = value
-            const clearBtn = this._podSearchInput.nextSibling
+            const clearBtn = this._podClearBtn
             if (clearBtn) clearBtn.classList.toggle('visible', !!value)
         }
     }
@@ -251,7 +294,7 @@ export default class TopBar {
     updateNodeSearch(value) {
         if (this._nodeSearchInput) {
             this._nodeSearchInput.value = value
-            const clearBtn = this._nodeSearchInput.nextSibling
+            const clearBtn = this._nodeClearBtn
             if (clearBtn) clearBtn.classList.toggle('visible', !!value)
         }
     }
@@ -260,10 +303,11 @@ export default class TopBar {
     updateAnimToggle(enabled) {
         if (this._animToggle) {
             this._animToggle.classList.toggle('active', enabled)
+            this._animToggle.setAttribute('aria-pressed', String(enabled))
         }
     }
 
-    // Focus pod search input (for Tab key behavior)
+    // Focus pod search input
     focusPodSearch() {
         if (this._podSearchInput) {
             this._podSearchInput.focus()
@@ -274,17 +318,6 @@ export default class TopBar {
     focusNodeSearch() {
         if (this._nodeSearchInput) {
             this._nodeSearchInput.focus()
-        }
-    }
-
-    // Apply theme class on <html>
-    applyTheme(themeName) {
-        const html = document.documentElement
-        // Remove all theme classes
-        const classes = Array.from(html.classList)
-        classes.forEach(c => { if (c.startsWith('theme-')) html.classList.remove(c) })
-        if (themeName && themeName !== 'default') {
-            html.classList.add('theme-' + themeName)
         }
     }
 }
