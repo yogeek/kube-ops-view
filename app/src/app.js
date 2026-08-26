@@ -9,6 +9,7 @@ import {Theme, ALL_THEMES} from './themes.js'
 import {DESATURATION_FILTER,ALPHA_FILTER} from './filters.js'
 import {JSON_delta} from './vendor/json_delta.js'
 import Config from './config.js'
+import * as filterQuery from './filterquery.js'
 
 const PIXI = require('pixi.js')
 
@@ -1080,5 +1081,8 @@ export default class App {
         PIXI.ticker.shared.add(this.tick, this)
     }
 }
+
+// Exposed for debugging from the browser console and for acceptance checks.
+App.filterQuery = filterQuery
 
 module.exports = App
