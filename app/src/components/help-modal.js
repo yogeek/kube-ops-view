@@ -115,7 +115,19 @@ export default class HelpModal {
                     </tr>
                 </tbody>
             </table>
+            <div class="help-modal-footer">
+                <a class="help-manual-link" target="_blank" rel="noopener">Open the full user manual &rarr;</a>
+            </div>
         `
+
+        // Point the manual link at the server route, honouring the configured route prefix.
+        // href is set on the element (not interpolated into innerHTML) to keep the static-
+        // template XSS boundary intact.
+        const manualLink = content.querySelector('.help-manual-link')
+        if (manualLink) {
+            const prefix = (this.app && this.app.config && this.app.config.route_prefix) || '/'
+            manualLink.href = prefix + (prefix === '/' ? 'manual' : '/manual')
+        }
 
         // Wire close button
         const closeBtn = content.querySelector('.help-modal-close')

@@ -963,6 +963,24 @@ kbd {
   padding: 12px 0 4px;
 }
 
+.help-modal-footer {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  text-align: center;
+}
+
+.help-manual-link {
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.help-manual-link:hover {
+  text-decoration: underline;
+}
+
 /* --------------------------------------------------------------------------
    Loading Screen
    -------------------------------------------------------------------------- */

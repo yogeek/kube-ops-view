@@ -100,6 +100,15 @@ def index():
     )
 
 
+@app.route("/manual")
+@authorize
+def manual():
+    return flask.render_template(
+        "manual.html",
+        route_prefix=app.app_config["route_prefix"],
+    )
+
+
 def event(cluster_ids: set):
     # first sent full data once
     for cluster_id in app.store.get_cluster_ids():

@@ -1,0 +1,476 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>User Manual · Kubernetes Operational View</title>
+    <link rel="shortcut icon" href="{{ route_prefix }}static/favicon.ico">
+    <link rel="stylesheet" href="{{ route_prefix }}static/app.css">
+    <style>
+    /*
+      Self-hosted fonts: kube-ops-view commonly runs in-cluster, behind
+      `kubectl proxy`, or fully air-gapped, so nothing here loads from a CDN.
+      Reuses the design tokens defined in app.css (:root custom properties).
+    */
+    @font-face {
+      font-family: 'DM Sans';
+      font-style: normal; font-weight: 400 600; font-display: swap;
+      src: url({{ route_prefix }}static/fonts/dmsans-latin.woff2) format('woff2');
+    }
+    @font-face {
+      font-family: 'JetBrains Mono';
+      font-style: normal; font-weight: 400 500; font-display: swap;
+      src: url({{ route_prefix }}static/fonts/jetbrainsmono-latin.woff2) format('woff2');
+    }
+
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg-primary, #0f1117);
+      color: var(--text-primary, #e8eaed);
+      font-family: var(--font-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
+      line-height: 1.6;
+      font-size: 15px;
+    }
+
+    /* Layout: sticky sidebar + content */
+    .manual {
+      display: grid;
+      grid-template-columns: 260px minmax(0, 1fr);
+      max-width: 1200px;
+      margin: 0 auto;
+      gap: 0;
+    }
+
+    /* --- Sidebar / table of contents --- */
+    .toc {
+      position: sticky;
+      top: 0;
+      align-self: start;
+      height: 100vh;
+      overflow-y: auto;
+      padding: 28px 20px;
+      border-right: 1px solid var(--border, rgba(255,255,255,0.08));
+      background: var(--bg-secondary, #1a1d27);
+      box-sizing: border-box;
+    }
+    .toc .brand {
+      display: flex; align-items: center; gap: 10px;
+      font-weight: 600; font-size: 15px; letter-spacing: .2px;
+      margin-bottom: 4px;
+    }
+    .toc .brand .dot {
+      width: 10px; height: 10px; border-radius: 50%;
+      background: var(--status-ok, #4ade80);
+      box-shadow: 0 0 8px var(--status-ok, #4ade80);
+      flex: 0 0 auto;
+    }
+    .toc .sub { color: var(--text-muted, #8b91a3); font-size: 12px; margin-bottom: 22px; }
+    .toc nav a {
+      display: block;
+      color: var(--text-secondary, #9aa0b0);
+      text-decoration: none;
+      padding: 6px 10px;
+      border-radius: var(--radius-sm, 4px);
+      font-size: 14px;
+    }
+    .toc nav a:hover { background: var(--bg-hover, #2d3244); color: var(--text-primary, #e8eaed); }
+    .toc nav a.sub-link { padding-left: 22px; font-size: 13px; color: var(--text-muted, #8b91a3); }
+    .toc .back {
+      display: inline-flex; align-items: center; gap: 6px;
+      margin-top: 24px; color: var(--accent, #4a9eff);
+      text-decoration: none; font-size: 13px; font-weight: 500;
+    }
+    .toc .back:hover { text-decoration: underline; }
+
+    /* --- Content --- */
+    .content { padding: 40px 48px 120px; min-width: 0; }
+    .content h1 {
+      font-size: 30px; font-weight: 600; margin: 0 0 6px;
+    }
+    .content .lead {
+      color: var(--text-secondary, #9aa0b0);
+      font-size: 17px; margin: 0 0 8px; max-width: 70ch;
+    }
+    .content section { scroll-margin-top: 24px; padding-top: 36px; }
+    .content h2 {
+      font-size: 22px; font-weight: 600; margin: 0 0 14px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border, rgba(255,255,255,0.08));
+    }
+    .content h3 {
+      font-size: 16px; font-weight: 600; margin: 26px 0 8px;
+      color: var(--text-primary, #e8eaed);
+    }
+    .content p { margin: 0 0 14px; max-width: 74ch; }
+    .content ul { margin: 0 0 16px; padding-left: 22px; max-width: 74ch; }
+    .content li { margin: 4px 0; }
+
+    a { color: var(--accent, #4a9eff); }
+
+    code, kbd {
+      font-family: var(--font-mono, 'JetBrains Mono', monospace);
+      font-size: .88em;
+    }
+    code {
+      background: var(--bg-tertiary, #242836);
+      padding: 1px 6px; border-radius: 4px;
+      color: var(--text-primary, #e8eaed);
+    }
+    kbd {
+      background: var(--bg-tertiary, #242836);
+      border: 1px solid var(--border, rgba(255,255,255,0.14));
+      border-bottom-width: 2px;
+      padding: 1px 7px; border-radius: 5px;
+      font-size: .82em;
+      white-space: nowrap;
+    }
+    pre {
+      background: var(--bg-secondary, #1a1d27);
+      border: 1px solid var(--border, rgba(255,255,255,0.08));
+      border-radius: var(--radius-md, 6px);
+      padding: 14px 16px; overflow-x: auto;
+      margin: 0 0 16px;
+    }
+    pre code { background: none; padding: 0; }
+
+    /* Tables */
+    table.doc {
+      width: 100%; border-collapse: collapse; margin: 4px 0 20px;
+      font-size: 14px;
+    }
+    table.doc th, table.doc td {
+      text-align: left; padding: 8px 12px;
+      border-bottom: 1px solid var(--border, rgba(255,255,255,0.08));
+      vertical-align: top;
+    }
+    table.doc th {
+      color: var(--text-muted, #8b91a3);
+      font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .4px;
+    }
+    table.doc td code { white-space: nowrap; }
+
+    /* Callout */
+    .note {
+      border-left: 3px solid var(--accent, #4a9eff);
+      background: var(--accent-glow, rgba(74,158,255,0.12));
+      padding: 12px 16px; border-radius: 0 var(--radius-sm,4px) var(--radius-sm,4px) 0;
+      margin: 0 0 18px; max-width: 74ch;
+    }
+    .note p:last-child { margin-bottom: 0; }
+
+    /* Colour swatches for the status table */
+    .swatch {
+      display: inline-block; width: 12px; height: 12px; border-radius: 3px;
+      margin-right: 8px; vertical-align: middle;
+      border: 1px solid rgba(255,255,255,0.2);
+    }
+    .sw-green  { background: #4ade80; }
+    .sw-yellow { background: #fbbf24; }
+    .sw-red    { background: #f87171; }
+    .sw-blue   { background: #60a5fa; }
+
+    /* Mobile: collapse the sidebar to the top */
+    @media (max-width: 820px) {
+      .manual { grid-template-columns: 1fr; }
+      .toc { position: static; height: auto; border-right: none;
+             border-bottom: 1px solid var(--border, rgba(255,255,255,0.08)); }
+      .content { padding: 28px 20px 80px; }
+    }
+    </style>
+</head>
+<body>
+<div class="manual">
+    <aside class="toc">
+        <div class="brand"><span class="dot"></span> Kube Ops View</div>
+        <div class="sub">User Manual</div>
+        <nav>
+            <a href="#intro">Overview</a>
+            <a href="#layout">Screen layout</a>
+            <a href="#keyboard">Keyboard shortcuts</a>
+            <a href="#mouse">Mouse &amp; touch</a>
+            <a href="#menubar">Menu bar</a>
+            <a class="sub-link" href="#pod-search">Pod &amp; node search</a>
+            <a class="sub-link" href="#selectors">Sort, theme &amp; filters</a>
+            <a class="sub-link" href="#toggles">Animation &amp; filter mode</a>
+            <a href="#pods">Reading pods</a>
+            <a href="#nodes">Reading nodes</a>
+            <a href="#tooltips">Tooltips</a>
+            <a href="#clusters">Clusters</a>
+            <a href="#url-options">URL options</a>
+            <a href="#persistent">Saved settings</a>
+        </nav>
+        <a class="back" href="{{ route_prefix }}">&larr; Back to the dashboard</a>
+    </aside>
+
+    <main class="content">
+        <h1>User Manual</h1>
+        <p class="lead">
+            Kubernetes Operational View renders your cluster(s) as a real-time canvas.
+            This guide walks a new user through everything on screen and every control.
+        </p>
+
+        <section id="intro">
+            <h2>Overview</h2>
+            <p>
+                Each cluster is shown as a bordered rectangle containing its nodes, with
+                pods laid out inside each node box. The dashboard is <strong>read-only</strong>:
+                it never changes your cluster, so it is safe to keep open on a wall display.
+            </p>
+            <p>
+                Data streams live from the server &mdash; nodes, pods and their resource usage
+                update continuously as your clusters change. New pods animate in, deleted pods
+                animate out, and pods that move between nodes glide to their new position.
+            </p>
+            <div class="note">
+                <p>New here? Press <kbd>?</kbd> anywhere in the app for a quick keyboard-shortcuts
+                cheat sheet, then come back to this manual for the full tour.</p>
+            </div>
+        </section>
+
+        <section id="layout">
+            <h2>Screen layout</h2>
+            <p>The interface has three areas:</p>
+            <ul>
+                <li><strong>Menu bar</strong> (top) &mdash; the pod and node search fields, the
+                    sort / theme / filter selectors, and the animation and filter-mode toggles.
+                    Hidden in <a href="#url-options">dashboard mode</a>.</li>
+                <li><strong>Canvas</strong> (the middle, most of the screen) &mdash; clusters,
+                    nodes and pods. Clusters are stacked vertically; inside each cluster,
+                    control-plane nodes appear at the top and worker nodes below them.
+                    Pods not assigned to a node are shown to the right of the node rows.</li>
+                <li><strong>Status bar</strong> (bottom) &mdash; connection state and a live
+                    summary of how many clusters, nodes and pods are shown.</li>
+            </ul>
+        </section>
+
+        <section id="keyboard">
+            <h2>Keyboard shortcuts</h2>
+            <p>Press <kbd>?</kbd> at any time to toggle the on-screen help panel.</p>
+            <table class="doc">
+                <thead><tr><th>Key</th><th>Action</th></tr></thead>
+                <tbody>
+                    <tr><td><kbd>&larr;</kbd> <kbd>&rarr;</kbd></td><td>Pan the view horizontally (20&nbsp;px)</td></tr>
+                    <tr><td><kbd>&uarr;</kbd> <kbd>&darr;</kbd></td><td>Pan the view vertically (20&nbsp;px)</td></tr>
+                    <tr><td><kbd>Page&nbsp;Up</kbd> / <kbd>Page&nbsp;Down</kbd></td><td>Pan up / down by one screen height</td></tr>
+                    <tr><td><kbd>Home</kbd></td><td>Reset the view to its initial position</td></tr>
+                    <tr><td>Any printable character</td><td>Append to the pod search filter</td></tr>
+                    <tr><td><kbd>Backspace</kbd></td><td>Delete the last character from the search filter</td></tr>
+                    <tr><td><kbd>/</kbd></td><td>Focus the pod search box</td></tr>
+                    <tr><td><kbd>Tab</kbd></td><td>Move focus between the controls (standard browser behaviour)</td></tr>
+                    <tr><td><kbd>?</kbd></td><td>Toggle the keyboard-shortcuts help panel</td></tr>
+                    <tr><td><kbd>Esc</kbd></td><td>Close the help panel / unpin the tooltip</td></tr>
+                </tbody>
+            </table>
+            <p>
+                Typing shortcuts only apply when focus is <em>not</em> in one of the top-bar
+                controls: once a search box, dropdown or button has focus, keystrokes go to
+                that control. <kbd>Tab</kbd> therefore keeps its normal meaning and reaches
+                every control in the bar. Modifier combinations (<kbd>Ctrl</kbd>,
+                <kbd>Meta</kbd>, <kbd>Alt</kbd>) are passed through to the browser and do not
+                trigger filtering.
+            </p>
+        </section>
+
+        <section id="mouse">
+            <h2>Mouse &amp; touch</h2>
+            <ul>
+                <li><strong>Click and drag</strong> (left or middle button) on the canvas to pan.</li>
+                <li><strong>Scroll wheel</strong> to zoom in and out. Zoom is centred on the
+                    cursor and ranges from 1/32&times; to 32&times;.</li>
+                <li><strong>Touch drag</strong> (single finger) to pan on touch devices.</li>
+            </ul>
+        </section>
+
+        <section id="menubar">
+            <h2>Menu bar</h2>
+            <p>The controls, from left to right, are described below.</p>
+
+            <h3 id="pod-search">Pod &amp; node search</h3>
+            <p>
+                The <code>Filter pods…</code> field (PODS group) and the
+                <code>Filter nodes…</code> field (NODES group) accept the same syntax. Type to
+                filter, or click the button next to a label in a tooltip. Several criteria can
+                be combined with commas, and <strong>all</strong> must match &mdash; exactly like
+                <code>kubectl get pods -l app=api,env=prod</code>:
+            </p>
+            <table class="doc">
+                <thead><tr><th>You type</th><th>Matches</th></tr></thead>
+                <tbody>
+                    <tr><td><code>nginx</code></td><td>names containing &ldquo;nginx&rdquo; (case-insensitive)</td></tr>
+                    <tr><td><code>app=api</code></td><td>the label <code>app=api</code></td></tr>
+                    <tr><td><code>app=api,env=prod</code></td><td>BOTH labels</td></tr>
+                    <tr><td><code>nginx,app=api</code></td><td>name AND label</td></tr>
+                    <tr><td><code>namespace=kube-system</code></td><td>pods in a namespace (matches no node)</td></tr>
+                </tbody>
+            </table>
+            <p>
+                Clicking the <strong>&oplus;</strong> button on a label adds it to the filter.
+                For labels already in the filter the button shows <strong>&ominus;</strong>
+                instead, and clicking it removes that one term. The tooltip must be
+                <em>pinned</em> (click the pod or node) before its buttons can be clicked.
+                A trailing comma is ignored while you are still typing.
+            </p>
+            <p>
+                The pod search is saved in the URL as <code>q</code> and the node search as
+                <code>nodefilter</code>, so you can share a filtered view by copying the URL.
+                Non-matching elements are hidden or greyed out depending on the
+                <a href="#toggles">filter mode</a>.
+            </p>
+
+            <h3 id="selectors">Sort, theme &amp; filter selectors</h3>
+            <p>Each selector cycles through its options with the <kbd>&lt;</kbd> / <kbd>&gt;</kbd> arrows.</p>
+
+            <p><strong>Pod sort:</strong> NAME (default), AGE (oldest first), MEMORY (highest
+                first), CPU (highest first), STATUS (by phase).</p>
+            <p><strong>Node sort:</strong> NAME, PODS&nbsp;&darr; (most pods first),
+                PODS&nbsp;&uarr; (fewest first).</p>
+            <p><strong>Theme:</strong> DEFAULT, GREEN, GREY, BLACKANDWHITE, SEPIA, POLAROID,
+                HIGHCONTRAST, MODERN, SOLARIZED, and CRT (retro monitor effect with animated
+                scanlines).</p>
+            <p><strong>Pod status filter:</strong> SHOW&nbsp;All (default), SHOW&nbsp;NotReady,
+                HIDE&nbsp;DaemonSets, HIDE&nbsp;kube-system, SHOW&nbsp;Failed (not Running or
+                Succeeded), SHOW&nbsp;Restarts (pods with container restarts).</p>
+            <p><strong>Node filter:</strong> SHOW&nbsp;All (default), SHOW&nbsp;Workers (hide
+                control-plane), SHOW&nbsp;Control&nbsp;Plane, SHOW&nbsp;Ready (Ready condition
+                True).</p>
+
+            <h3 id="toggles">Animation &amp; filter-mode toggles</h3>
+            <p>
+                The <code>⚡ ANIM</code> button turns pod creation/deletion animations on or off.
+                With animations off, pods appear and disappear instantly. If you have never set
+                it, it defaults to off when your operating system requests reduced motion.
+            </p>
+            <p>
+                The <code>🙈 HIDE</code> / <code>👁 GREY</code> button chooses how non-matching
+                elements look when a search filter is active: <strong>HIDE</strong> makes them
+                invisible, <strong>GREY</strong> desaturates them. Both pod and node filters use
+                the same mode. An explicit <code>podfilter</code> URL parameter overrides the
+                stored preference, so shared dashboard links stay reproducible.
+            </p>
+        </section>
+
+        <section id="pods">
+            <h2>Reading pods</h2>
+            <p>Each pod is a small square whose colour and animation indicate its status:</p>
+            <table class="doc">
+                <thead><tr><th>Condition</th><th>Colour</th><th>Animation</th></tr></thead>
+                <tbody>
+                    <tr><td>Running, all containers ready</td><td><span class="swatch sw-green"></span>Green</td><td>Steady</td></tr>
+                    <tr><td>Running, not all containers ready</td><td><span class="swatch sw-green"></span>Green</td><td>Pulsating</td></tr>
+                    <tr><td>Pending / ContainerCreating</td><td><span class="swatch sw-yellow"></span>Yellow</td><td>Pulsating</td></tr>
+                    <tr><td>CrashLoopBackOff / Failed</td><td><span class="swatch sw-red"></span>Red</td><td>Flashing tint</td></tr>
+                    <tr><td>Succeeded (completed Job)</td><td><span class="swatch sw-blue"></span>Blue</td><td>Steady</td></tr>
+                    <tr><td>Terminating (marked for deletion)</td><td>&mdash;</td><td>Red cross overlay</td></tr>
+                </tbody>
+            </table>
+            <h3>Visual indicators inside a pod</h3>
+            <ul>
+                <li><strong>Container segments:</strong> each pod square is divided into vertical
+                    slices, one per container.</li>
+                <li><strong>Restart marks:</strong> small red ticks on the right edge (up to 4
+                    visible) show container restarts.</li>
+                <li><strong>Resource mini-bars:</strong> tiny vertical bars show CPU and memory,
+                    requested vs. used; colour shifts green&rarr;red as usage nears the limit.</li>
+            </ul>
+        </section>
+
+        <section id="nodes">
+            <h2>Reading nodes</h2>
+            <ul>
+                <li><strong>Top handle:</strong> a coloured bar with the node name (truncated
+                    with <code>…</code> if long). Hover it for the node tooltip. Control-plane
+                    nodes are visually distinguished from workers.</li>
+                <li><strong>Resource bars:</strong> two vertical bars on the left &mdash; CPU and
+                    Memory. Each stacks reserved (outline), requested (fill) and used (fill)
+                    against total capacity. Horizontal ticks on the CPU bar mark each core.</li>
+                <li><strong>Pod count:</strong> shown in the top handle; it turns orange when the
+                    node is nearly at its pod capacity.</li>
+                <li><strong>kube-system pods</strong> are drawn from the bottom of the node box,
+                    separated from the rest which fill from the top.</li>
+            </ul>
+        </section>
+
+        <section id="tooltips">
+            <h2>Tooltips</h2>
+            <p>Hover an element for details; <strong>click</strong> it to pin the tooltip so you
+               can interact with its label buttons and links.</p>
+            <h3>Pod tooltip</h3>
+            <ul>
+                <li>Name, namespace, status with ready count, start time, age, QoS class</li>
+                <li>Labels (excluding <code>pod-template-hash</code>)</li>
+                <li>Per-container: state, reason, restart count</li>
+                <li>CPU (requested / limit / used, millicores) and memory (requested / limit / used, MiB)</li>
+            </ul>
+            <h3>Node tooltip</h3>
+            <ul>
+                <li>Node name and roles</li>
+                <li>All node labels, sorted alphabetically</li>
+            </ul>
+            <h3>Resource-bar tooltip</h3>
+            <ul>
+                <li>CPU and memory: capacity, reserved, requested, used</li>
+                <li>Pods: capacity and current count</li>
+            </ul>
+        </section>
+
+        <section id="clusters">
+            <h2>Clusters</h2>
+            <ul>
+                <li><strong>Cluster header:</strong> a clickable coloured bar showing the API
+                    server URL and cluster ID.</li>
+                <li><strong>Toggle:</strong> click a header to show only that cluster or all
+                    clusters. The choice is stored in the URL <code>clusters</code> parameter.</li>
+                <li><strong>Staleness:</strong> if a cluster's data is older than 20&nbsp;seconds
+                    the whole box pulsates; older than 60&nbsp;seconds and it is removed from the
+                    view.</li>
+            </ul>
+            <h3>Clickable links</h3>
+            <p>
+                If the server is configured with link URL templates, clicking a pod or node opens
+                an external tool (for example <a href="https://codeberg.org/hjacobs/kube-web-view/">kube-web-view</a>)
+                in a new tab, with the cluster, namespace and name filled into the template.
+            </p>
+        </section>
+
+        <section id="url-options">
+            <h2>URL options</h2>
+            <p>
+                UI options are passed in the URL fragment (after <code>#</code>) as
+                <code>key=value</code> pairs separated by semicolons, for example:
+            </p>
+            <pre><code>https://kube-ops-view.example.org/#dashboard=true;reload=600</code></pre>
+            <table class="doc">
+                <thead><tr><th>Parameter</th><th>Effect</th></tr></thead>
+                <tbody>
+                    <tr><td><code>q</code></td><td>Pod filter (comma-separated criteria, all must match). Updated as you type.</td></tr>
+                    <tr><td><code>nodefilter</code></td><td>Node filter, same syntax as <code>q</code>.</td></tr>
+                    <tr><td><code>clusters</code></td><td>Comma-separated cluster IDs to display.</td></tr>
+                    <tr><td><code>dashboard</code></td><td><code>true</code>/<code>1</code> hides the menu bar (kiosk / TV mode).</td></tr>
+                    <tr><td><code>reload</code></td><td>Reload the whole page every N seconds (0 disables). Useful for 24×7 screens.</td></tr>
+                    <tr><td><code>scale</code></td><td>Initial view scale. <code>1.0</code> = 100%; <code>0.5</code> zooms out, <code>2.0</code> in.</td></tr>
+                    <tr><td><code>podfilter</code></td><td><code>hide</code> (default) hides non-matching pods; any other value greys them. Overrides the HIDE/GREY preference.</td></tr>
+                    <tr><td><code>renderer</code></td><td>Force the PIXI renderer: <code>auto</code> (default), <code>canvas</code>, or <code>webgl</code>.</td></tr>
+                </tbody>
+            </table>
+        </section>
+
+        <section id="persistent">
+            <h2>Saved settings</h2>
+            <p>These selections persist in your browser's Local Storage and are restored on your next visit:</p>
+            <ul>
+                <li>Pod sort and node sort</li>
+                <li>Colour theme</li>
+                <li>Pod status filter and node filter</li>
+                <li>Animations on/off</li>
+                <li>Filter mode (hide or grey)</li>
+            </ul>
+            <div class="note">
+                <p>URL fragment options (above) always win over saved settings for that page load,
+                which is what keeps a shared dashboard link reproducible for everyone who opens it.</p>
+            </div>
+        </section>
+    </main>
+</div>
+</body>
+</html>
