@@ -8,7 +8,7 @@
   - added an edge encrypt route to expose the service via TLS only + redirect from port 80
   - set requests and limits a bit higher, your mileage may vary
 
-### Directory [deploy-with-oauth-proxy](deploy-with-oauth-oauth-proxy) contains an additional oauth proxy to protect the application from unauthorized access
+### Directory [deploy-with-oauth-proxy](deploy-with-oauth-proxy) contains an additional oauth proxy to protect the application from unauthorized access
 
 - Change from Openshift deploy
   - switched to reencrypt route to be able to use the service CA
