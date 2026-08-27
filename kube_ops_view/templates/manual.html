@@ -26,11 +26,26 @@
     html { scroll-behavior: smooth; }
     body {
       margin: 0;
-      background: var(--bg-primary, #0f1117);
+      /* A subtle coloured wash so the page is not a flat dark slab */
+      background:
+        radial-gradient(1200px 600px at 80% -10%, rgba(74,158,255,0.10), transparent 60%),
+        radial-gradient(900px 500px at -10% 20%, rgba(74,222,128,0.07), transparent 55%),
+        var(--bg-primary, #0f1117);
+      background-attachment: fixed;
       color: var(--text-primary, #e8eaed);
       font-family: var(--font-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
       line-height: 1.6;
       font-size: 15px;
+    }
+
+    /* Named accent hues reused across the page for a bit of colour variety */
+    :root {
+      --c-blue:   #4a9eff;
+      --c-green:  #4ade80;
+      --c-amber:  #fbbf24;
+      --c-red:    #f87171;
+      --c-purple: #a78bfa;
+      --c-cyan:   #22d3ee;
     }
 
     /* Layout: sticky sidebar + content */
@@ -50,14 +65,19 @@
       height: 100vh;
       overflow-y: auto;
       padding: 28px 20px;
-      border-right: 1px solid var(--border, rgba(255,255,255,0.08));
-      background: var(--bg-secondary, #1a1d27);
+      border-right: 1px solid var(--border-accent, rgba(74,158,255,0.3));
+      background:
+        linear-gradient(180deg, rgba(74,158,255,0.06), transparent 220px),
+        var(--bg-secondary, #1a1d27);
       box-sizing: border-box;
     }
     .toc .brand {
       display: flex; align-items: center; gap: 10px;
-      font-weight: 600; font-size: 15px; letter-spacing: .2px;
+      font-weight: 700; font-size: 15px; letter-spacing: .2px;
       margin-bottom: 4px;
+      background: linear-gradient(90deg, var(--c-blue), var(--c-green));
+      -webkit-background-clip: text; background-clip: text;
+      -webkit-text-fill-color: transparent;
     }
     .toc .brand .dot {
       width: 10px; height: 10px; border-radius: 50%;
@@ -85,22 +105,48 @@
 
     /* --- Content --- */
     .content { padding: 40px 48px 120px; min-width: 0; }
+
+    /* Colourful hero */
+    .hero {
+      margin: 0 0 8px;
+      padding: 28px 30px;
+      border-radius: var(--radius-xl, 12px);
+      background:
+        linear-gradient(135deg, rgba(74,158,255,0.18), rgba(167,139,250,0.14) 45%, rgba(74,222,128,0.12));
+      border: 1px solid var(--border-accent, rgba(74,158,255,0.3));
+      box-shadow: var(--shadow-md, 0 4px 12px rgba(0,0,0,0.4));
+    }
     .content h1 {
-      font-size: 30px; font-weight: 600; margin: 0 0 6px;
+      font-size: 32px; font-weight: 700; margin: 0 0 8px;
+      background: linear-gradient(90deg, var(--c-blue), var(--c-cyan) 55%, var(--c-green));
+      -webkit-background-clip: text; background-clip: text;
+      -webkit-text-fill-color: transparent; color: var(--c-blue);
     }
     .content .lead {
-      color: var(--text-secondary, #9aa0b0);
-      font-size: 17px; margin: 0 0 8px; max-width: 70ch;
+      color: var(--text-primary, #e8eaed);
+      font-size: 17px; margin: 0; max-width: 72ch; opacity: 0.92;
     }
-    .content section { scroll-margin-top: 24px; padding-top: 36px; }
+    .content section { scroll-margin-top: 24px; padding-top: 40px; }
     .content h2 {
-      font-size: 22px; font-weight: 600; margin: 0 0 14px;
-      padding-bottom: 8px;
+      font-size: 22px; font-weight: 600; margin: 0 0 16px;
+      padding: 0 0 8px 14px;
+      border-left: 4px solid var(--c-blue);
       border-bottom: 1px solid var(--border, rgba(255,255,255,0.08));
     }
+    /* Rotate the h2 accent colour by section so the page feels lively */
+    #layout    h2 { border-left-color: var(--c-cyan); }
+    #keyboard  h2 { border-left-color: var(--c-purple); }
+    #mouse     h2 { border-left-color: var(--c-green); }
+    #menubar   h2 { border-left-color: var(--c-amber); }
+    #pods      h2 { border-left-color: var(--c-green); }
+    #nodes     h2 { border-left-color: var(--c-cyan); }
+    #tooltips  h2 { border-left-color: var(--c-purple); }
+    #clusters  h2 { border-left-color: var(--c-blue); }
+    #url-options h2 { border-left-color: var(--c-amber); }
+    #persistent h2 { border-left-color: var(--c-green); }
     .content h3 {
       font-size: 16px; font-weight: 600; margin: 26px 0 8px;
-      color: var(--text-primary, #e8eaed);
+      color: var(--c-cyan);
     }
     .content p { margin: 0 0 14px; max-width: 74ch; }
     .content ul { margin: 0 0 16px; padding-left: 22px; max-width: 74ch; }
@@ -144,20 +190,51 @@
       border-bottom: 1px solid var(--border, rgba(255,255,255,0.08));
       vertical-align: top;
     }
+    table.doc thead tr:first-child th { border-bottom-color: rgba(74,158,255,0.4); }
     table.doc th {
-      color: var(--text-muted, #8b91a3);
+      color: var(--c-blue);
       font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .4px;
     }
+    table.doc tbody tr:hover { background: rgba(74,158,255,0.06); }
     table.doc td code { white-space: nowrap; }
+    table.doc td:first-child code { color: var(--c-cyan); background: rgba(34,211,238,0.10); }
+
+    /* --- Figures / screenshots --- */
+    figure.shot {
+      margin: 8px 0 22px;
+      border: 1px solid var(--border-accent, rgba(74,158,255,0.3));
+      border-radius: var(--radius-md, 6px);
+      overflow: hidden;
+      background: var(--bg-secondary, #1a1d27);
+      box-shadow: var(--shadow-md, 0 4px 12px rgba(0,0,0,0.4));
+      max-width: 74ch;
+    }
+    figure.shot img { display: block; width: 100%; height: auto; }
+    figure.shot.inline { max-width: 520px; }
+    figure.shot figcaption {
+      padding: 8px 14px;
+      font-size: 12.5px;
+      color: var(--text-secondary, #9aa0b0);
+      border-top: 1px solid var(--border, rgba(255,255,255,0.08));
+      background: linear-gradient(90deg, rgba(74,158,255,0.08), transparent);
+    }
 
     /* Callout */
     .note {
-      border-left: 3px solid var(--accent, #4a9eff);
-      background: var(--accent-glow, rgba(74,158,255,0.12));
+      border-left: 3px solid var(--c-blue);
+      background: rgba(74,158,255,0.12);
       padding: 12px 16px; border-radius: 0 var(--radius-sm,4px) var(--radius-sm,4px) 0;
       margin: 0 0 18px; max-width: 74ch;
     }
     .note p:last-child { margin-bottom: 0; }
+    .note.tip   { border-left-color: var(--c-green); background: rgba(74,222,128,0.12); }
+    .note.warn  { border-left-color: var(--c-amber); background: rgba(251,191,36,0.12); }
+    .note strong.tag {
+      display: inline-block; margin-right: 6px; font-weight: 700;
+      color: var(--c-blue);
+    }
+    .note.tip strong.tag  { color: var(--c-green); }
+    .note.warn strong.tag { color: var(--c-amber); }
 
     /* Colour swatches for the status table */
     .swatch {
@@ -204,11 +281,13 @@
     </aside>
 
     <main class="content">
-        <h1>User Manual</h1>
-        <p class="lead">
-            Kubernetes Operational View renders your cluster(s) as a real-time canvas.
-            This guide walks a new user through everything on screen and every control.
-        </p>
+        <div class="hero">
+            <h1>User Manual</h1>
+            <p class="lead">
+                Kubernetes Operational View renders your cluster(s) as a real-time canvas.
+                This guide walks a new user through everything on screen and every control.
+            </p>
+        </div>
 
         <section id="intro">
             <h2>Overview</h2>
@@ -217,14 +296,21 @@
                 pods laid out inside each node box. The dashboard is <strong>read-only</strong>:
                 it never changes your cluster, so it is safe to keep open on a wall display.
             </p>
+            <figure class="shot">
+                <img src="{{ route_prefix }}static/img/cluster.png"
+                     alt="A cluster: a bordered box with a coloured header, containing nodes laid out in rows, each node full of small coloured pod squares.">
+                <figcaption>A cluster box: coloured header on top, nodes in rows, each node
+                    packed with coloured pod squares.</figcaption>
+            </figure>
             <p>
                 Data streams live from the server &mdash; nodes, pods and their resource usage
                 update continuously as your clusters change. New pods animate in, deleted pods
                 animate out, and pods that move between nodes glide to their new position.
             </p>
-            <div class="note">
-                <p>New here? Press <kbd>?</kbd> anywhere in the app for a quick keyboard-shortcuts
-                cheat sheet, then come back to this manual for the full tour.</p>
+            <div class="note tip">
+                <p><strong class="tag">Tip</strong> New here? Press <kbd>?</kbd> anywhere in the
+                app for a quick keyboard-shortcuts cheat sheet, then come back to this manual for
+                the full tour.</p>
             </div>
         </section>
 
@@ -242,11 +328,30 @@
                 <li><strong>Status bar</strong> (bottom) &mdash; connection state and a live
                     summary of how many clusters, nodes and pods are shown.</li>
             </ul>
+            <figure class="shot">
+                <img src="{{ route_prefix }}static/img/topbar.png"
+                     alt="The top menu bar: pod and node search fields, sort/theme/filter dropdowns, and the animation and filter-mode toggle buttons.">
+                <figcaption>The menu bar &mdash; search fields (PODS and NODES), the sort,
+                    theme and filter selectors, and the <code>⚡ ANIM</code> /
+                    <code>🙈 HIDE</code> toggles.</figcaption>
+            </figure>
+            <figure class="shot">
+                <img src="{{ route_prefix }}static/img/statusbar.png"
+                     alt="The status bar showing the connection state and a summary count of clusters, nodes and pods.">
+                <figcaption>The status bar &mdash; connection state and a live
+                    clusters / nodes / pods count.</figcaption>
+            </figure>
         </section>
 
         <section id="keyboard">
             <h2>Keyboard shortcuts</h2>
             <p>Press <kbd>?</kbd> at any time to toggle the on-screen help panel.</p>
+            <figure class="shot inline">
+                <img src="{{ route_prefix }}static/img/help.png"
+                     alt="The in-app keyboard shortcuts help panel, grouped into Navigation, Filtering and Interactions, with a link to this manual at the bottom.">
+                <figcaption>The in-app help panel (press <kbd>?</kbd>) &mdash; and its link back
+                    to this manual.</figcaption>
+            </figure>
             <table class="doc">
                 <thead><tr><th>Key</th><th>Action</th></tr></thead>
                 <tbody>
@@ -317,6 +422,12 @@
                 Non-matching elements are hidden or greyed out depending on the
                 <a href="#toggles">filter mode</a>.
             </p>
+            <figure class="shot">
+                <img src="{{ route_prefix }}static/img/filter.png"
+                     alt="The dashboard with the filter env=dev applied in HIDE mode: only the matching pods remain visible, everything else is hidden.">
+                <figcaption>The filter <code>env=dev</code> applied in HIDE mode &mdash; only
+                    matching pods remain, making it easy to spot what you care about.</figcaption>
+            </figure>
 
             <h3 id="selectors">Sort, theme &amp; filter selectors</h3>
             <p>Each selector cycles through its options with the <kbd>&lt;</kbd> / <kbd>&gt;</kbd> arrows.</p>
@@ -377,6 +488,12 @@
 
         <section id="nodes">
             <h2>Reading nodes</h2>
+            <figure class="shot inline">
+                <img src="{{ route_prefix }}static/img/node.png"
+                     alt="Close-up of a single node: a coloured top handle with the node name and pod count, two vertical resource bars on the left, and a grid of coloured pod squares.">
+                <figcaption>A single node up close &mdash; name and pod count in the handle,
+                    CPU / memory bars on the left, pods filling the box.</figcaption>
+            </figure>
             <ul>
                 <li><strong>Top handle:</strong> a coloured bar with the node name (truncated
                     with <code>…</code> if long). Hover it for the node tooltip. Control-plane
@@ -395,6 +512,12 @@
             <h2>Tooltips</h2>
             <p>Hover an element for details; <strong>click</strong> it to pin the tooltip so you
                can interact with its label buttons and links.</p>
+            <figure class="shot">
+                <img src="{{ route_prefix }}static/img/tooltip.png"
+                     alt="A pinned pod tooltip showing the pod name, namespace, status, age, QoS class, labels and per-container CPU and memory usage.">
+                <figcaption>A pinned pod tooltip &mdash; name, namespace, status, age, QoS class,
+                    labels, and per-container CPU / memory.</figcaption>
+            </figure>
             <h3>Pod tooltip</h3>
             <ul>
                 <li>Name, namespace, status with ready count, start time, age, QoS class</li>
