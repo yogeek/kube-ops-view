@@ -37,6 +37,20 @@ respect when changing code.
 - Zoom, pan, keyboard navigation, and an in-app help panel.
 - Optional OAuth 2 protection of the UI.
 
+### Screenshots
+
+Filter to just the pods you care about — here `env=dev`, hiding everything else:
+
+![Filtered view](docs/img/screenshot-filter.png)
+
+Click any pod or node to pin its tooltip and read the full detail (status, labels, QoS,
+resource usage):
+
+![Pinned pod tooltip](docs/img/screenshot-tooltip.png)
+
+A full user manual is built into the app and served at `/manual` (see
+[Running](#running)).
+
 ### What it is not
 
 - Not a replacement for the [Kubernetes Dashboard](https://github.com/kubernetes/dashboard).
